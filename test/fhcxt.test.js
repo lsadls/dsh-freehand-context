@@ -9,7 +9,6 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fileURLToPath } from 'node:url'
 import { readFileSync, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +16,6 @@ import {
   blockRanges,
   foldsToItems,
   planEdits,
-  validateSummary,
   approxTokens,
   itemTokens,
   isMeterItem,
@@ -35,11 +33,6 @@ import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
 import { createCuration, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
-
-// The summary check resolves body paths against a workspace, so the tests pin it to the
-// repository root instead of the runner's cwd: a bare file name is checked for existence there, and
-// the test must not pass or fail on where `node --test` was invoked from.
-const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
 
@@ -192,8 +185,7 @@ test('a kept {seq} entry with no text survives — the shape foldsToItems emits'
   const plan = planEdits({
     view: surface,
     document: { items },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.equal(plan.reject, undefined)
   assert.equal(plan.ranges.length, 1)
@@ -206,15 +198,13 @@ test('rewriting or emptying a user message is refused (R1)', () => {
   const plan = planEdits({
     view: surface,
     document: { items },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(plan.reject, /item 1 is a user message/)
   const changed = planEdits({
     view: surface,
     document: { items: [{ seq: 1, text: 'changed the order' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(changed.reject, /kept verbatim and in order/)
 })
@@ -223,8 +213,7 @@ test('a replaces span covering a user message is refused, and omitted user messa
   const spanning = planEdits({
     view: surface,
     document: { items: [{ replaces: [1, 2], text: 'next: x' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(spanning.reject, /covers user message item 1/)
   assert.match(spanning.reject, /Split the span around it/)
@@ -232,12 +221,9 @@ test('a replaces span covering a user message is refused, and omitted user messa
   const dropped = planEdits({
     view: surface,
     document: { items: [{ seq: 2 }, { seq: 3 }, { seq: 5 }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.equal(dropped.reject, undefined)
-  assert.ok(dropped.notes.some(note => note.includes('item 1 is a user message')))
-  assert.ok(dropped.notes.some(note => note.includes('item 4 is a user message')))
   assert.equal(
     dropped.ranges.some(range => range.seqs.includes(1) || range.seqs.includes(4)),
     false
@@ -252,15 +238,13 @@ test('plugin summaries are editable history, while missing sourceKind means a re
   const summary = planEdits({
     view: summaryView,
     document: { items: [{ replaces: [1, 1], text: 'next: y' }, { seq: 2 }] },
-    knownSeqs: new Set([1, 2]),
-    workspace: repoRoot
+    knownSeqs: new Set([1, 2])
   })
   assert.equal(summary.reject, undefined)
   const real = planEdits({
     view: summaryView,
     document: { items: [{ seq: 1 }, { replaces: [2, 2], text: 'next: y' }] },
-    knownSeqs: new Set([1, 2]),
-    workspace: repoRoot
+    knownSeqs: new Set([1, 2])
   })
   assert.match(real.reject, /covers user message item 2/)
 
@@ -309,8 +293,7 @@ test('an unknown or repeated seq is refused', () => {
   const unknown = planEdits({
     view: surface,
     document: { items: [{ seq: 99, text: 'x' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(unknown.reject, /99 is not in your context/)
 
@@ -322,8 +305,7 @@ test('an unknown or repeated seq is refused', () => {
         { seq: 1, text: 'go' }
       ]
     },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(twice.reject, /item 1 appears twice/)
 })
@@ -336,8 +318,7 @@ test('keeping an item added after the mirror was written is a no-op, not a refus
   const kept = planEdits({
     view: view,
     document: { items: [...surface.map(item => ({ seq: item.seq })), { seq: 6 }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.equal(kept.reject, undefined)
   assert.equal(
@@ -347,8 +328,7 @@ test('keeping an item added after the mirror was written is a no-op, not a refus
   const verbatim = planEdits({
     view: view,
     document: { items: [{ seq: 1 }, { seq: 6, text: 'the new turn' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.equal(verbatim.reject, undefined)
 })
@@ -358,8 +338,7 @@ test('rewriting or spanning an item added after the mirror was written is still 
   const rewrite = planEdits({
     view: view,
     document: { items: [{ seq: 6, text: 'edited' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(rewrite.reject, /Item 6 was added after the mirror you read was written/)
   assert.match(rewrite.reject, /fhcxt survey/)
@@ -367,8 +346,7 @@ test('rewriting or spanning an item added after the mirror was written is still 
   const span = planEdits({
     view: view,
     document: { items: [{ replaces: [5, 6], text: 'next: x' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(span.reject, /"replaces" \[5, 6\]: item 6 was added after the mirror you read was written/)
   assert.match(span.reject, /fhcxt survey/)
@@ -378,8 +356,7 @@ test('a backwards replaces span is refused', () => {
   const plan = planEdits({
     view: surface,
     document: { items: [{ replaces: [3, 2], text: 'x' }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(plan.reject, /is backwards/)
 })
@@ -388,8 +365,7 @@ test('a span that separates a tool call from its result is refused', () => {
   const plan = planEdits({
     view: surface,
     document: { items: [{ replaces: [2, 2], text: 'x' }, { seq: 1 }, { seq: 3 }, { seq: 4 }, { seq: 5 }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.match(plan.reject, /tool call "c1"/)
 })
@@ -398,24 +374,10 @@ test('a dropped tool result is shortened to [pruned], a dropped call-carrying re
   const plan = planEdits({
     view: surface,
     document: { items: [{ seq: 1 }, { seq: 4 }, { seq: 5 }] },
-    knownSeqs: known,
-    workspace: repoRoot
+    knownSeqs: known
   })
   assert.equal(plan.reject, undefined)
   assert.ok(plan.edits.some(edit => edit.seq === 3 && edit.text === '[pruned]'))
-  assert.ok(plan.notes.some(note => note.includes('item 2 carries tool calls')))
-})
-
-test('validateSummary requires only a Next line and checks body paths', () => {
-  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['no `Next:` line (R3): future work'])
-  assert.deepEqual(validateSummary('Next: y', 'body', repoRoot), [])
-  assert.deepEqual(validateSummary('next: y', 'body', repoRoot), [])
-  assert.match(
-    validateSummary('Next: y\nsee nowhere-else.js', 'body', repoRoot)[0],
-    /neither in the folded text nor on disk/
-  )
-  // A path that is on disk and absent from the span is not invented, so it is not reported.
-  assert.deepEqual(validateSummary('Next: y\nsee CHANGELOG.md', 'body', repoRoot), [])
 })
 
 test('approxTokens keeps ASCII at ~4 chars per token and CJK at ~1', () => {
@@ -488,8 +450,7 @@ test('a call still executing does not block a plan that keeps it', () => {
   const kept = planEdits({
     view: executing,
     document: { items: [{ seq: 1 }, { replaces: [2, 2], text: 'next: x' }, { seq: 3 }] },
-    knownSeqs: knownExecuting,
-    workspace: repoRoot
+    knownSeqs: knownExecuting
   })
   assert.equal(kept.reject, undefined)
   assert.equal(kept.ranges.length, 1)
@@ -497,8 +458,7 @@ test('a call still executing does not block a plan that keeps it', () => {
   const covering = planEdits({
     view: executing,
     document: { items: [{ seq: 1 }, { replaces: [2, 3], text: 'next: x' }] },
-    knownSeqs: knownExecuting,
-    workspace: repoRoot
+    knownSeqs: knownExecuting
   })
   assert.match(covering.reject, /tool call "now"/)
 })
@@ -543,8 +503,7 @@ test('an executing call is allowed even when a meter line follows it', () => {
   const plan = planEdits({
     view: view,
     document: { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }, { seq: 4 }] },
-    knownSeqs: new Set([1, 2, 3, 4]),
-    workspace: repoRoot
+    knownSeqs: new Set([1, 2, 3, 4])
   })
   assert.equal(plan.reject, undefined)
   assert.equal(plan.ranges.length, 1)

@@ -527,7 +527,6 @@ export function apply(ctx, config = {}) {
           const edit = state.status.edit
           if (edit !== null && edit.after === null) {
             state.status.edit = { ...edit, after: state.surface.lastStepInput }
-            const notes = edit.notes.length > 0 ? ` Notes: ${edit.notes.join('; ')}.` : ''
             if (edit.origin === 'delegated' && edit.announce !== true) {
               // Silent fold: the size line would re-announce an edit the model was deliberately not told
               // about, and the file already carries the folded items.
@@ -538,7 +537,7 @@ export function apply(ctx, config = {}) {
                   ? `curate delegation applied: ${edit.changes} change${edit.changes === 1 ? '' : 's'} folded into ${foldRanges(edit.folds)}`
                   : `context edit applied: ${edit.changes} change${edit.changes === 1 ? '' : 's'}`
               state.status.set(
-                `${verb}, ${grouped(edit.before)} -> ${grouped(state.surface.lastStepInput)} context tokens.${notes}`
+                `${verb}, ${grouped(edit.before)} -> ${grouped(state.surface.lastStepInput)} context tokens.`
               )
             }
             // The edit wrote a placeholder status; keep the file and the meter from disagreeing. Build
@@ -616,6 +615,6 @@ export {
   withPrices
 } from './lib/surface.js'
 export { curationPrompt, foldsToItems, parseCurationPlan, summaryTiersText } from './lib/prompt.js'
-export { planEdits, validateSummary } from './lib/plan.js'
+export { planEdits } from './lib/plan.js'
 export { curateHints, curateReason, meterText } from './lib/meter.js'
 export { renderSurvey } from './lib/survey.js'

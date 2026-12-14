@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- A successful `apply` no longer appends `Notes:`. `planEdits` returns `{ edits, ranges, adds }` and the
+  advisory array is gone: a summary that misses a `Next:` line or names a body path outside the fold is
+  written as asked, because reporting it spent output restating what the prompt already requested, and a
+  plan that commits nothing is refused with `the plan changed nothing` instead. The refusals themselves
+  are unchanged and still name the reason.
+- `validateSummary` is removed with its `docs/reference/validateSummary.md` page, so `index.js` re-exports
+  22 public names. `planEdits` no longer takes `workspace`, which only existed for that check.
 - `survey` no longer conflates a real user message with the plugin's own user-role history: a block
   that is one fold note or prune is marked ` note`, a real utterance ` user`, a block with no text
   ` empty`, and the meter count reads `not foldable` instead of `drop`. A fold note that looked like a

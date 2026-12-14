@@ -20,7 +20,6 @@ Every configuration field, the `fhcxt` tool's parameters, and every public expor
 - [`isUserUtterance`](isUserUtterance.md)
 - [`foldsToItems`](foldsToItems.md)
 - [`planEdits`](planEdits.md)
-- [`validateSummary`](validateSummary.md)
 - [`summaryTiersText`](summaryTiersText.md)
 - [`tailHint`](tailHint.md)
 - [`cacheTailNote`](cacheTailNote.md)
