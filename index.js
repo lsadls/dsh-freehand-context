@@ -96,7 +96,11 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
             prefixItems: [
               { type: 'integer', description: 'first block' },
               { type: 'integer', description: 'last block' },
-              { type: 'string', description: 'Next: / conclusion' }
+              {
+                type: 'string',
+                description:
+                  'Next: <remaining work> then the conclusion. Write it once, straight into this field: nothing checks its shape, so no draft and no re-read in thinking.'
+              }
             ],
             minItems: 3,
             maxItems: 3

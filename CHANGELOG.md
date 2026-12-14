@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The `summary` slot's schema description carries the writing method: `Next:` then the conclusion, written once straight into the field, with no draft and no re-read in thinking, because nothing checks the shape. The per-fold summary was the thinking cost — with a fold per user-message segment the model drafted and re-read each one — and the schema is where a caller reads the shape, so the hint costs no extra prompt line.
 - A successful `apply` no longer appends `Notes:`. `planEdits` returns `{ edits, ranges, adds }` and the
   advisory array is gone: a summary that misses a `Next:` line or names a body path outside the fold is
   written as asked, because reporting it spent output restating what the prompt already requested, and a
