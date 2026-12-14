@@ -14,7 +14,7 @@ thing pointing at it in a profile that ships no prompt.
 
 `recall` with no arguments lists every fold in the session log newest first (`fold N: seqs A-B (n items, X tok)`), where `N` is the replacement event's seq. It reads the log only: the original texts are never deleted, so undo costs a read, not a re-run, and needs no files on disk.
 
-Every commit shortens tool results outside the folded runs to `[pruned]` above `200` tokens (`PRUNE_AT`): a kept result is the bulk left over after its run is gone, and an opt-in flag meant the model had to notice it and spend a call.
+There is no prune parameter and no automatic prune: tool results outside the folds stay as they are. Compression is the fold summary, which is the edit `recall` can reverse; shortening a result the model chose to keep would be a second edit path with no undo.
 
 Refusals start with `context edit not applied:` and name the fix; refusals that depend on the table
 also state its size, so the retry needs no second survey.
