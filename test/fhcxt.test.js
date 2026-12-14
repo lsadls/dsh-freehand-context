@@ -570,9 +570,10 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
-test('survey separates real user messages from plugin notes and marks note and empty blocks', () => {
+test('survey marks real user messages, plugin notes, meter and empty blocks in the table', () => {
   // A fold note is user-role but editable history: `isUserUtterance` excludes it for R1, so the table
-  // has to list it apart from `user:` or the model reads its own note as untouchable evidence.
+  // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
+  // One mark per block line replaces the `user:`/`note:` listings, which re-printed seqs and sizes.
   const view = [
     { seq: 1, role: 'user', text: 'task' },
     { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
@@ -580,9 +581,7 @@ test('survey separates real user messages from plugin notes and marks note and e
     { seq: 4, role: 'user', text: 'Use fhcxt | over budget: 1' }
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  const lines = text.split('\n')
-  assert.ok(lines.includes('user: 1:1'), text)
-  assert.ok(lines.includes('note: 2:5'), text)
+  assert.match(text, /^#1 1 \S+ user task$/m)
   assert.match(text, /^#2 2 \S+ note Next: x/m)
   assert.match(text, /^#3 3 0 empty$/m)
   assert.match(text, /^#4 4 \S+ meter Use fhcxt/m)
@@ -978,10 +977,10 @@ test('survey prices its table and role split from the measured nodes', () => {
     ])
   })
   const text = renderSurvey({ session: sessionOf(surface), state })
-  // Items 3 and 5 are the measured ones: the ranking, the table and the role split must use the
-  // node price; before this, only the meter line was priced and survey reported estimates.
-  assert.match(text, /3:t:4\.3k/)
-  assert.match(text, /5:a:1\.2k/)
+  // Items 3 and 5 are the measured ones: the block table and the role split must use the node price;
+  // before this, only the meter line was priced and survey reported estimates.
+  assert.match(text, /^#2 2-3 4\.3k/m)
+  assert.match(text, /^#4 5 1\.2k/m)
   assert.match(text, /tool=1\/4\.3k/)
   const total = withPrices(surface, state.meter).reduce(
     (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),

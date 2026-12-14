@@ -6,12 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-- `survey`'s trailing lines no longer merge two different kinds of user-role item. `user:` now lists
-  only items `isUserUtterance` accepts (the R1 set a fold must go around), and a new `note:` line lists
-  the plugin's own fold notes and prunes, which are editable history. A block that is one such note is
-  marked ` note` in the table, and a block with no text is marked ` empty`; the meter count reads
-  `not foldable` instead of `drop`. A merged `user:` line made a fold note look like a message the
-  model may not touch, which is the opposite of what R1 says.
+- `survey` no longer conflates a real user message with the plugin's own user-role history: a block
+  that is one fold note or prune is marked ` note`, a real utterance ` user`, a block with no text
+  ` empty`, and the meter count reads `not foldable` instead of `drop`. A fold note that looked like a
+  message would read as evidence the model is not allowed to fold, which is the opposite of what R1 says.
+- `survey` prints 42% less: a 52-block surface went from 3551 to 2065 characters. The preview is the
+  table's only variable cost — 50 characters per block were 3311 of those 3551 — so the default is 24
+  (role and size already sit on the line, identity sits at the head). `big:` is gone: it re-sorted
+  sizes and block numbers the table already prints. The `user:` and `note:` listings are gone with it,
+  replaced by a ` user` / ` note` mark on the block line, and the meter count moved onto the `items=`
+  line. `renderSurvey` drops its unused `top` parameter.
 - A stale `apply` refuses with the shift, not just the table size: the refusal now carries
   `#a-#b moved up by b-a` for every span the last commit shortened (`state.foldedTable` keeps the spans
   and the table size instead of a boolean). The retry was already told the new size but not which
@@ -157,6 +161,7 @@ breakdown }` without writing; `record(state, measurement)` adopts it.
   they tested the removed halves. Verification is a live session plus `--dump-config` stderr.
 - `tailHint(view)` names the whole foldable span, `#1` through the last non-meter block, instead of the shortest suffix that reaches `aim`. Context is a summary chain: a block no fold swallowed stays in the request and is re-sent every step, so a suffix that only reaches the aim keeps the oldest evidence and buys one more meter line — the model did what the line said and was still over budget. `need` is gone from the signature and `foldNeed` is deleted; `(Xk re-sent)` still counts everything from the fold's start down, meter lines included. Tests pin the `#1` start and the absence of the old `#3-#3` suffix.
 - `pruneTools` and `pruneAt` are gone from the `fhcxt` tool, and nothing replaces them: compression is the model writing a fold summary, not a threshold shortening results it chose to keep. A kept tool result is a decision, and an automatic prune would be a second, unaudited edit path beside the fold — it also could not be undone, since `recall` reaches fold originals only. A result dropped _inside_ a fold is still replaced by `[pruned]` through `planEdits`. `apply` with an empty `folds` is refused with `folds is empty, so the call would change nothing`, and `survey` now says only that `folds` is ignored.
+- `AGENTS.md`'s `## Docs Index` lists every page path instead of the Learn and Reference index pages: one line per file with its read trigger, so an agent opens the page it needs without a navigation hop. `docs/quick-start/index.md` stays, being the only quick-start page; the Learn and Reference navigation pages remain the site's own entry points and are still linked from every page.
 
 ## [0.1.2] — 2026-12-03
 
