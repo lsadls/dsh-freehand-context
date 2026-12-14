@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The tool description and the `folds` description name the notice's `hint:` spans as the fold ranges: one entry per span, in the listed order, each starting at the `#a` it names, with the last one ending where the current step begins. `tailHint` already splits at user messages and trims meter blocks, so every span it prints is a legal run; the model was re-deriving those boundaries from the survey table and checking its own arithmetic before applying.
 - The `summary` slot's schema description carries the writing method: `Next:` then the conclusion, written once straight into the field, with no draft and no re-read in thinking, because nothing checks the shape. The per-fold summary was the thinking cost — with a fold per user-message segment the model drafted and re-read each one — and the schema is where a caller reads the shape, so the hint costs no extra prompt line.
 - A successful `apply` no longer appends `Notes:`. `planEdits` returns `{ edits, ranges, adds }` and the
   advisory array is gone: a summary that misses a `Next:` line or names a body path outside the fold is

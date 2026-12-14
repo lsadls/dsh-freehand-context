@@ -554,6 +554,10 @@ test('the folds schema carries the one-apply batching rule, not the description 
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
   assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
+  // The notice already prints legal runs, so the description points at them instead of asking for a
+  // boundary derived from the table: deriving one was the step the model re-checked before applying.
+  assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
+  assert.match(tool.description, /`hint:` spans are the fold ranges/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   assert.equal(tool.parameters.properties.folds.items.type, 'array')
   assert.equal(tool.parameters.properties.folds.items.maxItems, 3)

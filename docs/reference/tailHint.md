@@ -6,6 +6,9 @@ so a block no fold swallowed stays in the request every step; a suffix that mere
 `aim` keeps the oldest blocks and buys one more meter line. Each run therefore starts at its first
 foldable block.
 
+The tool description names these spans as the fold ranges, so the model sends each run as one entry
+and derives no boundary from the table.
+
 A real user message is kept verbatim and in order, so it is not part of any run and no span crosses
 it. The cache cost is deliberately not printed: the model acts on the span, and a token figure beside
 it is one more number to reconcile with the survey. Meter blocks are never endpoints, so leading and
