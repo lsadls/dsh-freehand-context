@@ -9,5 +9,5 @@
     - id: freehand-context
       name: dsh-freehand-context
       config:
-        curateAtContext: 64000
+        curateAtContext: 128000
         curateAimRatio: 0.125

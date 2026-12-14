@@ -17,7 +17,7 @@ mount:
     - id: freehand-context
       name: dsh-freehand-context
       config:
-        curateAtContext: 64000
+        curateAtContext: 128000
         curateAimRatio: 0.125
 ```
 
@@ -27,7 +27,7 @@ package supplies the context file, the reminder line and the `fhcxt` tool.
 ## 2. Change the configuration
 
 Patch the entry by id from the profile's own layer. `config` is replaced as a whole key, so restate
-every field you keep — a line carrying only `curateAimRatio` drops `curateAtContext` back to `0` and
+every field you keep — a line carrying only `curateAimRatio` drops `curateAtContext` back to its default of `128000` and
 the reminder line never fires:
 
 ```yaml
