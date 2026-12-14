@@ -31,7 +31,7 @@ import {
 } from '../index.js'
 import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
-import { createCuration } from '../lib/curation.js'
+import { createCuration, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
 
 // The summary check resolves `open:` and body paths against a workspace, so the tests pin it to the
@@ -540,7 +540,7 @@ test('survey ignores folds and says so', async () => {
 test('the reminder names the tool and the span it asks for', () => {
   const state = () =>
     freshState({
-      tokens: { contextTokens: 120000 },
+      tokens: 120000,
       view: [
         { seq: 1, role: 'user', text: 'hello' },
         { seq: 2, role: 'tool', callId: 'c1', text: 'x'.repeat(4000) }
@@ -557,16 +557,29 @@ test('the reminder names the tool and the span it asks for', () => {
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
-  same.meter.tokens.contextTokens += 40000
+  same.meter.tokens += 40000
   const again = meterText({ state: same, options })
   assert.match(again, /^use fhcxt to compress now \|/)
+})
+
+test('a recorded measurement is a number, and the notice fires from it', () => {
+  // `record` stores the number, not the measurement object. Reading `.contextTokens` off it produced
+  // `NaN`, which silenced every trigger and left the notice out of every step after the split.
+  const state = freshState({ view: [{ seq: 1, role: 'user', text: 'hello' }] })
+  record(state, { contextTokens: 120000 })
+  assert.equal(state.meter.tokens, 120000)
+  const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  assert.match(meterText({ state, options }), /^use fhcxt to compress now \| over budget: 120,000/)
+  // A heuristic measurement is not a reason to nag: it is marked and stays silent.
+  record(state, { contextTokens: 120000, estimated: true })
+  assert.equal(meterText({ state, options }), null)
 })
 
 test('a refusal the model has already read is announced once, not every step', () => {
   // A model that keeps resending the same bad edit re-runs `adopt` every step; a status line that
   // never changes is read as housekeeping and costs a notice per step, so the second identical
   // refusal stays silent. A different refusal, or any status after a real edit, shows again.
-  const state = () => freshState({ tokens: { contextTokens: 100 }, view: [{ seq: 1, role: 'user', text: 'hello' }] })
+  const state = () => freshState({ tokens: 100, view: [{ seq: 1, role: 'user', text: 'hello' }] })
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = state()
   first.status.set('context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey')

@@ -93,6 +93,11 @@ breakdown }` without writing; `record(state, measurement)` adopts it.
 
 ### Fixed
 
+- The split left `state.meter.tokens` a number while `meterText` and the pre-step arithmetic
+  still read `.contextTokens` from it. Every step produced `NaN`, so no trigger fired and the notice
+  stopped being injected after the restart. `record` now also stores the `estimated` flag that
+  suppresses a heuristic measurement, and a regression test pins the number shape and the firing
+  notice.
 - `planEdits` read a `{seq}` entry with no `text` as an emptied item, so every fold that spanned a user turn was refused with `item N is a user message; it cannot be emptied (R1)`. That is exactly the shape `foldsToItems` emits for every item outside the folded runs, so the `apply` action could not fold across the user's own messages at all. A missing `text` now means "keep this item as it is".
 - `apply` accepted a ` meter` block as a fold endpoint. A meter line is re-injected every step, so the fold reported `applied:` while the tokens stayed and the next step put an identical block back; the retry then resolved its numbers against a table that had grown. Endpoints on a meter block are refused. Every `apply` refusal now also names the table's size (`N blocks, M of them meter lines`), because the retry cannot afford a survey round trip to learn it — that survey is itself two new blocks.
 - `pairingProblem` required every tool call left on the surface to have its result, but the newest assistant item is the call the current turn is executing: its result is appended only after the tool returns, so **every fold made from inside a tool call was refused** with `item N calls the tool "…" whose result you removed`. The fold that answers a `CURATE NOW` is always such a call, which is why compressing took many steps. The last item's unfinished call is now allowed; a span that _covers_ it is still refused, by `rangePairingProblem`, because the result would then be appended to a surface without its call.

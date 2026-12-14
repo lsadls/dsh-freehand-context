@@ -469,11 +469,10 @@ export function apply(ctx, config = {}) {
         0
       )
       if (pendingChars > 0) {
-        const measured = state.meter.tokens ?? { contextTokens: 0 }
+        const contextTokens = state.meter.tokens ?? 0
         record(state, {
-          ...measured,
-          contextTokens: measured.contextTokens + Math.ceil(pendingChars / 3.6),
-          ...(measured.contextTokens === 0 ? { estimated: true } : {})
+          contextTokens: contextTokens + Math.ceil(pendingChars / 3.6),
+          estimated: state.meter.estimated === true || contextTokens === 0
         })
       }
       if (state.meter.baselineTokens === null && state.surface.lastStepInput > 0) {
@@ -483,7 +482,7 @@ export function apply(ctx, config = {}) {
         if (state.meter.baselineStale) {
           state.meter.baselineStale = false
         } else {
-          state.meter.baselineTokens = state.meter.tokens.contextTokens
+          state.meter.baselineTokens = state.meter.tokens ?? 0
           // This report is the first one that measures the edited surface, so it is where the pending
           // `after` becomes a real number and the status line can finally state both ends.
           const edit = state.status.edit
@@ -514,7 +513,7 @@ export function apply(ctx, config = {}) {
       if (debugOn) {
         const reasons = state.meter.verdict?.reasons ?? []
         debug(
-          `meter: ${state.meter.tokens?.contextTokens ?? '?'} tokens, ${reasons.length > 0 ? `trigger ${reasons.join('; ')}` : 'no trigger'}`
+          `meter: ${state.meter.tokens ?? '?'} tokens, ${reasons.length > 0 ? `trigger ${reasons.join('; ')}` : 'no trigger'}`
         )
       }
       // The meter asked for curation: do it here instead of asking the model to edit the file. The
@@ -536,7 +535,7 @@ export function apply(ctx, config = {}) {
           // `delegated: folded in the background, the rest is yours` either way — but whether the fold
           // left the surface under the thresholds decides if the model still has to fold, and is the
           // number a threshold tune is judged by.
-          const after = state.meter.tokens?.contextTokens ?? 0
+          const after = state.meter.tokens ?? 0
           debug(
             `delegate: applied — ${delegated.status ?? 'no status line'}; after fold ${after > 0 ? `${short(after)} tokens` : 'size unknown'} (absolute ${short(options.curateAtContext)}, growth ${short(options.curateSinceEdit)})${after > 0 && after > options.curateAtContext ? ', still over the absolute line' : ''}`
           )
