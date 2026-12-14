@@ -51,7 +51,7 @@ export const name = 'freehand-context'
 
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
-  'Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
+  '上下文压缩完全由你管理。Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
   'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block; `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Send every fold in one `apply` call: the runs are validated and committed together, and a second call would resolve its block numbers against the table the first one already shortened.',

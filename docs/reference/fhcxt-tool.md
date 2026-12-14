@@ -1,8 +1,9 @@
 # `fhcxt` tool
 
 Registered by the plugin; the model calls it in place of shelling out to edit the mirror. Its
-description opens by saying it is what the notice is asking for, because that notice is the only
-thing pointing at it in a profile that ships no prompt.
+description opens by saying context compression is the model's own responsibility and that the tool is
+what the notice is asking for, because that notice is the only thing pointing at it in a profile that
+ships no prompt.
 
 | Parameter  | Type                                  | Effect                                                                                                                                                              |
 | ---------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
