@@ -305,10 +305,11 @@ test('a dropped tool result is shortened to [pruned], a dropped call-carrying re
   assert.ok(plan.notes.some(note => note.includes('item 2 carries tool calls')))
 })
 
-test('validateSummary reports rather than blocks, and checks pointers that are given', () => {
+test('validateSummary reports rather than blocks, and checks commands that are given', () => {
   assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['summary needs a `next:` line (R3): future work'])
   assert.deepEqual(validateSummary('next: y', 'body', repoRoot), [])
-  assert.match(validateSummary('next: y\nopen: nowhere/at/all.js', 'body', repoRoot)[0], /path does not exist/)
+  // `open:` is a pointer, not a claim about the disk: a path that does not exist is left alone.
+  assert.deepEqual(validateSummary('next: y\nopen: nowhere/at/all.js', 'body', repoRoot), [])
   assert.match(
     validateSummary('next: y\nsee nowhere-else.js', 'body', repoRoot)[0],
     /neither in the folded text nor on disk/
@@ -442,18 +443,15 @@ test('an executing call is allowed even when a meter line follows it', () => {
   assert.equal(plan.ranges.length, 1)
 })
 
-test('tailHint counts meter lines in the re-sent figure', () => {
-  // Cache is matched by prefix, so a meter line inside the folded prefix is re-sent with it. Summing
-  // only the foldable blocks under-reported every surface that had accumulated meters.
+test('tailHint names the foldable span without a cache figure', () => {
+  // The hint is the span only: a token figure beside it was one more number to reconcile with the
+  // survey, and the model acts on the span. A meter line is still not an endpoint.
   const withMeter = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
   ]
-  const hint = tailHint(withMeter)
-  assert.match(hint, /^hint:#1-#1 \(/)
-  const size = Number(hint.match(/\((\d+)/)[1])
-  assert.ok(size > 200, `re-sent must include the meter block, got ${hint}`)
+  assert.equal(tailHint(withMeter), 'hint:#1-#1')
 })
 
 test('survey names the block count beside the item count', () => {
@@ -534,7 +532,7 @@ test('survey ignores folds and says so', async () => {
   assert.doesNotMatch(quiet.rendered, /read-only/)
 })
 
-test('the reminder names the tool and prices the cache break it asks for', () => {
+test('the reminder names the tool and the span it asks for', () => {
   const state = () =>
     freshState({
       tokens: { contextTokens: 120000 },
@@ -547,11 +545,8 @@ test('the reminder names the tool and prices the cache break it asks for', () =>
   const first = meterText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(
-    first,
-    'Use fhcxt | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2 (1.0k re-sent)'
-  )
-  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:/)
+  assert.equal(first, 'Use fhcxt | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2')
+  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
   same.meter.tokens.contextTokens += 40000
@@ -770,7 +765,7 @@ test('tailHint names the whole span, because every concluded block belongs in a 
     { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(4000) },
     { seq: 4, role: 'user', text: 'c'.repeat(4000) }
   ]
-  assert.match(tailHint(view), /^hint:#1-#3 \(/)
+  assert.equal(tailHint(view), 'hint:#1-#3')
   // A suffix fold that reaches the aim is still a block left unfolded above it.
   assert.doesNotMatch(tailHint(view), /hint:#3-#3/)
 })

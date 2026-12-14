@@ -8,21 +8,20 @@ It is written as an instruction, because it arrives as a user turn: a tool name 
 status line or a "reminder" is read as housekeeping and ignored.
 
 ```text
-Use fhcxt | over budget: 171,859; aim: 21k | hint:#1-#207 (74k re-sent)
+Use fhcxt | over budget: 171,859; aim: 21k | hint:#1-#207
 ```
 
-| Segment                              | What it carries                                                                                                                                                                                                              |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Use fhcxt`                          | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale                                                                  |
-| `over budget: N` / `growth only: +N` | that a trigger fired and at what size. The threshold itself is omitted: the model cannot act on the line, only on the size, and the survey's `request=` carries the same number with more context                            |
-| `aim: N`                             | the target, which no other surface prints. Without it a model folds until the trigger line is behind it and stops                                                                                                            |
-| `hint:#a-#b (… re-sent)`             | every foldable block, first through last, with the cache break it costs. A fold is the only way a block leaves the request, so an unfolded head is paid on every later step: the cache break is the price, not the criterion |
+| Segment                              | What it carries                                                                                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Use fhcxt`                          | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale                                                              |
+| `over budget: N` / `growth only: +N` | that a trigger fired and at what size. The threshold itself is omitted: the model cannot act on the line, only on the size, and the survey's `request=` carries the same number with more context                        |
+| `aim: N`                             | the target, which no other surface prints. Without it a model folds until the trigger line is behind it and stops                                                                                                        |
+| `hint:#a-#b`                         | every foldable block, first through last. The span is the instruction; the cache cost is not printed, because a fold is the only way a block leaves the request and the extra token figure only competes with the survey |
 
 Three things deliberately do not appear: the foldable size, the biggest blocks, and the per-role
 split. All three are in the `fhcxt survey` table the persona makes the next step, so repeating them
-here paid on every curating step for a second copy of data one call away. `hint:` stays because it is
-the one field the survey cannot reproduce — a block table prints sizes, never what a prefix-matching
-cache will re-send.
+here paid on every curating step for a second copy of data one call away. `hint:` stays because the survey
+numbers blocks but does not say which span to fold.
 
 No path: the tool reads the session it is called from, so naming the file would be a second way to
 say what the call already says.

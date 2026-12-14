@@ -5,12 +5,12 @@ document into a plan, refusing as a whole: unknown or repeated `seq`, a backward
 span, an emptied user message, an added item that is not `user`, and in-place reordering.
 
 `view` is the current surface, `document` the parsed file, and `knownSeqs` the id set of the mirror
-the model read. `workspace` is the base for the advisory `open:` existence check and is required: the
-caller passes the session workspace, so no call silently validates against `process.cwd()`.
+the model read. `workspace` is the base for the advisory body-path existence check and is required:
+the caller passes the session workspace, so no call silently validates against `process.cwd()`.
 
 A successful plan is `{ edits, ranges, adds, notes }`. `notes` carries advisory summary problems
-(missing `open:` target, a path neither in the span nor on disk) that the caller reports on an
-applied fold rather than turning into a refusal.
+(a missing `next:`, a command not in the span, a body path neither in the span nor on disk) that the
+caller reports on an applied fold rather than turning into a refusal.
 
 A `{seq}` entry that merely keeps an item outside `knownSeqs` is a no-op and is accepted — the id
 cannot be dropped anyway, so refusing it would cost the whole edit for nothing. Rewriting such an

@@ -57,7 +57,7 @@ same seam a file edit uses`). That path had no test and exposed two bugs now fix
 - The `fhcxt` tool (`action: survey | apply`), which replaces the `scripts/curate.py` shell workflow: `survey` prints the size summary and the block table, `apply` takes `folds: [{from, to, summary}]` with integer block numbers and commits every run in one write (`origin: 'tool'`, so no file round-trip). Registered from the plugin itself, so a fold costs one tool call instead of a shell command plus a file edit.
 - `test/fhcxt.test.js` — 21 cases over the block table, the fold shape, the plan validator (empty user message, unknown/repeated seq, backwards span, a span separating a call from its result, `[pruned]` on a dropped result), the advisory summary check, and the tool entry point (integer/range/meter/empty-summary refusals, `pruneTools`).
 - A `user` message can no longer be emptied into `[pruned]`: emptying a tool result is a prune, emptying an instruction deletes a command, so that one edit is refused.
-- Summary contract (R3): `validateSummary()` requires a `next:` line and an optional `open:` line (existing paths or commands the agent ran verbatim); any path or command it names must appear verbatim in the folded text. `open:` is optional because a pure-cleanup fold has nothing to point back at, and demanding one item makes the model invent a path. `next:` is exempt; numbers are not checked. Neither the item count nor the length is capped: the model cannot tell 4 items from 3, and every cap only adds a `refused:` face, which is the most expensive failure. Length stays a prompt target (`summaryTiersText()`).
+- Summary contract (R3): `validateSummary()` requires a `next:` line and an optional `open:` line of pointers (paths or commands the agent ran). An `open:` command must appear verbatim in the folded text; an `open:` path is a retrieval pointer and is not checked. `open:` is optional because a pure-cleanup fold has nothing to point back at, and demanding one item makes the model invent a path. `next:` is exempt; numbers are not checked. Neither the item count nor the length is capped: the model cannot tell 4 items from 3, and every cap only adds a `refused:` face, which is the most expensive failure. Length stays a prompt target (`summaryTiersText()`).
 - `recover:` on the `CURATE NOW` line: the `dsh-session` extraction command and the `[seq]` lookup, so a wrong fold is one cheap read away.
 
 ### Removed
@@ -66,6 +66,13 @@ same seam a file edit uses`). That path had no test and exposed two bugs now fix
 
 ### Changed
 
+- The meter hint is `hint:#a-#b` without the `(Xk re-sent)` figure. The span is the instruction; the
+  cache figure was a second number the model had to reconcile with the survey, and it did not change
+  which blocks to fold.
+- `validateSummary` no longer checks an `open:` path against the disk. A pointer to a file outside the
+  folded span produced `Notes: summary: \`open:\` path does not exist: …`on an otherwise applied
+fold;`open:`is a retrieval pointer, so its existence is not evidence about the fold. Body paths
+and`open:` commands are still checked verbatim.
 - Six exports now take one options object instead of positional arguments: `planEdits({ view, document,
 knownSeqs, workspace })`, `meterText({ state, options, reuse })`, `renderSurvey({ session, state,
 options, preview, top })`, `curateReason({ contextTokens, baselineTokens, curate, naggedAt,
@@ -75,7 +82,7 @@ naggedStep, step })`, `pricedToken(item, meter)`, and `withPrices(items, meter)`
   `status.set()`, `status.line()`, `status.endStep()`, and `status.reset()` own the status-line
   lifecycle, including the once-per-refusal rule. `estimate()` now returns `{ contextTokens, nodes,
 breakdown }` without writing; `record(state, measurement)` adopts it.
-- R3's summary checks are **advisory**: a summary whose `open:` path is missing, whose command is not verbatim in the folded span, or that names a path neither in the span nor on disk is still written, and the mismatch comes back as `Notes:` on the same `applied:` status. Refusing cost the model a full re-send of the summary plus another round, and output is the most expensive thing in the request (4x uncached input); every one of these checks is a heuristic that misfires on prose (a bare `dsh.json` in a conclusion line, a path quoted from an earlier block), so a wrong guess must not cost a round. `next:` missing is a note too.
+- R3's summary checks are **advisory**: a summary whose `open:` command is not verbatim in the folded span, or that names a body path neither in the span nor on disk, is still written, and the mismatch comes back as `Notes:` on the same `applied:` status. Refusing cost the model a full re-send of the summary plus another round, and output is the most expensive thing in the request (4x uncached input); every one of these checks is a heuristic that misfires on prose (a bare `dsh.json` in a conclusion line, a path quoted from an earlier block), so a wrong guess must not cost a round. `next:` missing is a note too.
 - `survey`'s first line names the block count next to the item count (`items=N blocks=M tok=…`): `items=` excludes meter lines while block numbers include them, so a model reading `items=` as the block count folded one block too far and paid a refusal. The tool path's `applied:` line also carries `cacheTailNote`, and its folds echo `fromBlock`/`toBlock` like the delegated plan does.
 - `#end` now means the last **foldable** block — only trailing meter lines are skipped — in both `tailHint` and `scripts/curate.py`; the block map marks meter blocks and `biggestBlocks` skips them.
 
