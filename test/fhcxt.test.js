@@ -341,6 +341,44 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
+test('the description and the notice ask for one apply call, not one per fold', async () => {
+  // A model that folds one run per call spends a whole step per fold, and each step re-sends the
+  // surface the previous fold just shortened. The notice is the only entry point a prompt-less profile
+  // has, so it names the batching; the tool's description carries the contract behind it.
+  const tool = createFhcxtTool({ stateFor: () => ({ status: '' }), adopt: async () => ({ ok: true }), options: {} })
+  assert.match(tool.description, /every fold in one `apply` call/)
+  assert.match(tool.parameters.properties.folds.description, /every fold in one call/)
+})
+
+test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
+  // `foldsToItems` keys runs by surface index, so numbers from before a fold resolve against whatever
+  // moved up — the reply still says `applied:` and the evidence the model meant to keep is gone.
+  const state = { status: '', view: surface }
+  const adopted = []
+  const adopt = async () => {
+    adopted.push(1)
+    return { ok: true }
+  }
+  const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
+  const exec = { agent: { session: sessionOf(surface) } }
+
+  const first = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 2, summary: 'next: x' }] }, exec)
+  assert.equal(first.ok, true)
+
+  const second = await tool.execute({ action: 'apply', folds: [{ from: 3, to: 3, summary: 'next: y' }] }, exec)
+  assert.equal(second.ok, false)
+  assert.match(second.rendered, /the previous apply renumbered this table/)
+  assert.match(second.rendered, /4 blocks/)
+  assert.match(second.rendered, /send every fold in one apply call/)
+  assert.equal(adopted.length, 1, 'the refused call must not reach adopt')
+
+  // Reading the table is what makes the numbers meaningful again.
+  await tool.execute({ action: 'survey' }, exec)
+  const third = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 1, summary: 'next: z' }] }, exec)
+  assert.equal(third.ok, true)
+  assert.equal(adopted.length, 2)
+})
+
 test('an unknown action is refused instead of falling through to apply', async () => {
   // A misspelled action used to run the apply branch, so a typo folded the history it meant to inspect.
   const state = { status: '' }
@@ -392,7 +430,10 @@ test('the reminder names the tool and prices the cache break it asks for', () =>
   const first = meterText(state(), 1, 1, options)
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, 'Use fhcxt | over budget: 120,000; aim: 500 | hint:#1-#2 (1.0k re-sent)')
+  assert.equal(
+    first,
+    'Use fhcxt | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2 (1.0k re-sent)'
+  )
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()

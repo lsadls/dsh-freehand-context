@@ -2,7 +2,11 @@
 
 The same edits, available to the model inside the step: `action="survey"` prints the block table and
 its size summary, `action="apply"` commits `folds` in one write. Refusals name what to fix and the
-table's current size, so a retry does not need another survey. Nothing prunes tool results the model
+table's current size, so a retry does not need another survey. A fold is not incremental: it
+replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
+would carry belong to a table that no longer exists. The notice asks for one `apply` call carrying
+every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
+than resolved against the moved blocks. Nothing prunes tool results the model
 chose to keep: the fold summary is the compression, and it is the edit `recall` can undo. `action="recall"` reads the originals of a fold back from the session log: no
 arguments list the folds newest first, `{fold}` returns a fold's items, and `{seq}` returns one item's
 text, so a fold is reversible without re-running anything and without maintaining a second copy.

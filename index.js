@@ -1277,6 +1277,9 @@ export function meterText(state, turn, step, options, reuse = false) {
     // section learns that `fhcxt` exists.
     const parts = ['Use fhcxt']
     parts.push(`${verdict.reasons.join('; ')}${aim}`)
+    // One call, not one per fold: every apply commits and renumbers the table, so a second call in the
+    // same step resolves its numbers against a table its own first call already shortened.
+    parts.push('send every fold in one apply call')
     if (options.curateDelegation === true) parts.push(delegatedNote(state))
     if (hints.counted > 0) {
       // The fold shape is the only part of this line the survey cannot reproduce: it prints block
@@ -1532,6 +1535,9 @@ export function apply(ctx, config = {}) {
       lastDelegation: null,
       statusFresh: false,
       lastRefusal: null,
+      // Set by a committed `apply`: the table it resolved against no longer exists, so the next `apply`
+      // must wait for a `survey` (which clears this) instead of folding whatever moved into those numbers.
+      foldedTable: false,
       meter: null,
       // Fold index read from the session log for `recall`; keyed by the log length it was built at.
       recallIndex: null
@@ -1895,6 +1901,7 @@ const FHCXT_DESCRIPTION = [
   'Called for by the `fhcxt reminder` notice: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
   'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block; `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
+  'Send every fold in one `apply` call: the runs are validated and committed together, and a second call would resolve its block numbers against the table the first one already shortened.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 
@@ -1920,7 +1927,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         maxChars: { type: 'integer', description: 'recall: output cap in characters, 0 = uncapped' },
         folds: {
           type: 'array',
-          description: 'apply: runs in order; inclusive, non-overlapping, no meter block',
+          description: 'apply: every fold in one call; runs in order; inclusive, non-overlapping, no meter block',
           items: {
             type: 'object',
             properties: {
@@ -2043,6 +2050,9 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       if (args.action === 'survey') {
         const note =
           Array.isArray(args.folds) && args.folds.length > 0 ? '\nNote: survey is read-only; folds are ignored.' : ''
+        // The table printed here is the one the next `apply` may resolve against: reading it is what
+        // clears the staleness a fold left behind.
+        state.foldedTable = false
         return { action: 'survey', rendered: renderSurvey(session, state, options) + note }
       }
 
@@ -2054,6 +2064,18 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       // lets the retry fix its endpoints without spending the round trip.
       const meters = ranges.filter(range => range.meter).length
       const table = `${ranges.length} blocks, ${meters} of them meter lines`
+      // A fold replaces a run of blocks with one note, so every block below it moves up. The numbers a
+      // second call carries were resolved against the table the first call already shortened, and
+      // `foldsToItems` would fold whatever now sits at those numbers while the reply still said
+      // `applied:` — the evidence the model meant to keep, silently gone. Refuse until it re-reads the
+      // table, and say what the batching would have cost instead.
+      if (state.foldedTable === true) {
+        return {
+          action: 'apply',
+          ok: false,
+          rendered: `context edit not applied: the previous apply renumbered this table (it now has ${table}), so these block numbers point at other blocks; run fhcxt survey and send every fold in one apply call`
+        }
+      }
       const folds = []
       for (const entry of args.folds ?? []) {
         const from = entry.from
@@ -2104,7 +2126,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
           return {
             action: 'apply',
             ok: false,
-            rendered: `context edit not applied: folds #${ordered[index - 1].fromBlock}-#${ordered[index - 1].toBlock} and #${ordered[index].fromBlock}-#${ordered[index].toBlock} overlap; send them as one span, or as separate calls — the table now has ${table}`
+            rendered: `context edit not applied: folds #${ordered[index - 1].fromBlock}-#${ordered[index - 1].toBlock} and #${ordered[index].fromBlock}-#${ordered[index].toBlock} overlap; send them as one span, or re-survey and send every fold in one call — the table now has ${table}`
           }
         }
       }
@@ -2117,6 +2139,8 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       }
       const items = foldsToItems(view, folds)
       const result = await adopt(session, state, JSON.stringify({ items }), 'tool', folds)
+      // Only a committed fold renumbers the table; a refusal left the surface as the numbers describe it.
+      if (result.ok === true) state.foldedTable = true
       return { action: 'apply', ok: result.ok === true, rendered: state.status ?? '' }
     }
   }

@@ -12,6 +12,12 @@ thing pointing at it in a profile that ships no prompt.
 | `seq`      | integer                               | `recall`: one original item's full text. The seq must be in some fold's `sourceEventSeqs`, otherwise the call is refused with the fold listing.                     |
 | `maxChars` | integer                               | `recall`: output cap in characters; `0` is uncapped and overrides `recallMaxChars`. Output past the cap is cut with an explicit truncation marker.                  |
 
+`apply` takes the whole curation in one call: the runs are validated against one table and committed
+together. A committed fold renumbers every block below it, so a second `apply` for the same step would
+resolve its numbers against a table its own first call shortened — and fold whatever moved up while
+the reply still said `applied:`. That second call is refused until a `survey` (or any call that prints
+the table) has been read; the refusal carries the table's current size.
+
 `recall` with no arguments lists every fold in the session log newest first (`fold N: seqs A-B (n items, X tok)`), where `N` is the replacement event's seq. It reads the log only: the original texts are never deleted, so undo costs a read, not a re-run, and needs no files on disk.
 
 There is no prune parameter and no automatic prune: tool results outside the folds stay as they are. Compression is the fold summary, which is the edit `recall` can reverse; shortening a result the model chose to keep would be a second edit path with no undo.
