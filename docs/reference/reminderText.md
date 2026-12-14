@@ -1,10 +1,13 @@
 # reminderText
 
 `reminderText({ state, options, reuse = false }) → string | null`. Renders the reminder line for this step, or
-`null` when there is nothing to say. A firing step opens with `use fhcxt to compress now`, then the
-trigger and its target, then the fold shape from `tailHint`. The tool's own schema carries the arguments — including the one-apply batching rule — so the reminder line names none of them, and everything the `survey` action prints (sizes, block ranking, per-role
-split) is left out rather than duplicated on every curating step. Before rendering, `state.surface.view`
-is priced with `withPrices(..., state.reminder)`, so `tailHint` works on the harness's per-seq prices.
+`null` when there is nothing to say. A firing step opens with `use fhcxt to compress now` and then
+names the trigger (`over budget`, `growth only: +N`). The size, the aim and the `hint:` spans are not
+part of the line: `survey` prints `context=`/`aim=` and ends with the spans, so everything the `survey`
+action prints is left out rather than duplicated on every curating step. The tool's own schema carries
+the arguments — including the one-apply batching rule — so the reminder line names none of them. Before
+rendering, `state.surface.view` is priced with `withPrices(..., state.reminder)`, which is what
+`curateHints` measures the growth baseline from.
 
 `reuse` is the second rendering of the same step, after a delegated fold: it does not advance
 `state.reminder.steps`, and it re-judges the new size only when the delegated plan was applied. The

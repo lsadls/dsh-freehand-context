@@ -8,21 +8,27 @@ It is written as an instruction, because it arrives as a user turn: a tool name 
 status line or a "reminder" is read as housekeeping and ignored.
 
 ```text
-use fhcxt to compress now | over budget: 171,859; aim: 21k | hint:#1-#207
+use fhcxt to compress now | over budget
 ```
 
-| Segment                              | What it carries                                                                                                                                                                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `use fhcxt to compress now`          | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale                                                                                                                          |
-| `over budget: N` / `growth only: +N` | that a trigger fired and at what size. The threshold itself is omitted: the model cannot act on the line, only on the size, and the survey's `request=` carries the same number with more context                                                                                    |
-| `aim: N`                             | the target, which no other surface prints. Without it a model folds until the trigger line is behind it and stops                                                                                                                                                                    |
-| `hint:#a-#b` / `hint:#a-#b,#c-#d`    | every foldable run, first through last; real user messages split the surface and no span crosses one. The span is the instruction; the cache cost is not printed, because a fold is the only way a block leaves the request and the extra token figure only competes with the survey |
+| Segment                           | What it carries                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use fhcxt to compress now`       | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale |
+| `over budget` / `growth only: +N` | which trigger fired. The absolute size and the target are in the `survey` table (`context=`, `aim=`), so the line does not carry a second copy of them      |
+| `delegated: …`                    | what the plugin did about the fold it issued                                                                                                                |
+| `fhcxt status: …`                 | the last edit's outcome, announced once                                                                                                                     |
 
-Three things deliberately do not appear: the foldable size, the biggest blocks, and the per-role
-split. All three are in the `fhcxt survey` table the persona makes the next step, so repeating them
-here paid on every curating step for a second copy of data one call away. `hint:` stays because it is the instruction: it names the action and the
-span in the same line, and a step that has to call `survey` first has already spent the call. The
-survey prints the same field, so a compression the user asked for has the spans too.
+Everything the line deliberately does not carry is in the `fhcxt survey` table the persona makes the
+next step: the foldable size, the aim, the fold spans, the biggest blocks and the per-role split.
+Printing any of them here charged every curating step for a second copy of data one call away. The
+`hint:` spans were the last to go — the survey prints the same field as its last line, and a
+compression the user asked for arrives with no reminder line at all, so the spans never needed to
+live here.
+
+The trigger stays because it is the reason: a step told only "survey" has no ground for deciding
+whether to fold now, while a step told `over budget` knows the surface as a whole is too big and a
+step told `growth only: +N` knows the recent additions are the problem and the evidence still in use
+must survive the edit. The size behind that verdict is one field in the table.
 
 No path: the tool reads the session it is called from, so naming the file would be a second way to
 say what the call already says.

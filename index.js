@@ -15,9 +15,10 @@
  * visible in the UI, and priced by the host's `tokenMeter`, so the model sees its own context shrink in the
  * very next step.
  *
- * On a step that must curate or that reports a status, one user-role reminder line is appended:
- * the trigger, the aim, the fold shape, or the edit status. It is a normal message, so the model may
- * keep it, shorten it, or prune it like anything else in its context; a silent step appends nothing.
+ * On a step that must curate or that reports a status, one user-role reminder line is appended: the
+ * call and the trigger, or the edit status. The size, the aim and the fold spans are left to `survey`,
+ * which the persona makes next. It is a normal message, so the model may keep it, shorten it, or prune
+ * it like anything else in its context; a silent step appends nothing.
  *
  * Three properties of the surface keep the file honest, and this module enforces them:
  *
@@ -62,8 +63,8 @@ export const name = 'freehand-context'
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` reminder line: fold the blocks you have concluded.',
-  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, and the `hint:` fold spans as its last line.',
-  'apply folds block runs into notes, committed immediately: the `hint:` spans (reminder line or survey) are the fold ranges. Refusal: `context edit not applied: <reason>`.',
+  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, `context=`/`aim=` = the size the trigger fired at and the target, and the `hint:` fold spans as its last line.',
+  'apply folds block runs into notes, committed immediately: the `hint:` line `survey` prints names the fold ranges. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 

@@ -19,3 +19,9 @@ spans that name the action and the range in the same sentence.
 The line is an ordinary item the model may prune, but never a fold endpoint, because it is re-injected
 on the next step. It is injected with `source.kind === "fhcxt-reminder"` so a host-side compactor can
 tell it from something the user typed, and `isUserUtterance` therefore excludes it from the R1 set.
+
+## Amended
+
+The size, the `aim` and the `hint:` spans moved to the `fhcxt survey` table. The line keeps the call
+and the trigger: the instruction is what a step must obey, and the numbers are one call away, so
+printing them on every curating step was a second copy rather than the instruction.

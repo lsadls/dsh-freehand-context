@@ -521,7 +521,8 @@ test('tailHint names the foldable span without a cache figure', () => {
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
-  // The reminder line carries the same field, but a compression the user asked for arrives with no reminder line.
+  // The reminder line names the trigger only, so the survey is where the spans and the size are read — and a
+  // compression the user asked for arrives with no reminder line at all.
   const view = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
@@ -533,6 +534,22 @@ test('survey prints the fold spans last, so a fold needs no boundary derived fro
     '\n'
   )
   assert.equal(lines[lines.length - 1], 'hint:#1-#1,#3-#3')
+})
+
+test('survey carries the size and the aim, so the reminder line names only the trigger', () => {
+  // A curating step reads one table instead of reconciling a number on the reminder line with a second
+  // copy in the survey: `context=` is the size the trigger fired at and `aim=` the target it implies.
+  const view = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) }
+  ]
+  const state = freshState({ tokens: 120000 })
+  state.reminder.verdict = { reasons: ['over budget'], atHit: true, aim: 500 }
+  const text = renderSurvey({ session: sessionOf(view), state, options: { maxItemChars: 0 } })
+  assert.match(text, /^context=120k aim=500$/m)
+  // No verdict yet: the size still prints, the target does not.
+  const quiet = freshState({ tokens: 120000 })
+  assert.doesNotMatch(renderSurvey({ session: sessionOf(view), state: quiet, options: { maxItemChars: 0 } }), /aim=/)
 })
 
 test('survey names the block count beside the item count', () => {
@@ -572,7 +589,7 @@ test('the folds schema carries the one-apply batching rule, not the description 
   // The reminder line already prints legal runs, so the description points at them instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
   assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
-  assert.match(tool.description, /`hint:` spans \(reminder line or survey\) are the fold ranges/)
+  assert.match(tool.description, /the `hint:` line `survey` prints names the fold ranges/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
@@ -684,8 +701,8 @@ test('the reminder names the tool and the span it asks for', () => {
   const first = reminderText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the reminder line does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, 'use fhcxt to compress now | over budget: 120,000; aim: 500 | hint:#2-#2')
-  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
+  assert.equal(first, 'use fhcxt to compress now | over budget')
+  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent|aim:|hint:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
   same.reminder.tokens += 40000
@@ -700,7 +717,7 @@ test('a recorded measurement is a number, and the reminder line fires from it', 
   record(state, { contextTokens: 120000 })
   assert.equal(state.reminder.tokens, 120000)
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.match(reminderText({ state, options }), /^use fhcxt to compress now \| over budget: 120,000/)
+  assert.match(reminderText({ state, options }), /^use fhcxt to compress now \| over budget$/)
   // A heuristic measurement is not a reason to nag: it is marked and stays silent.
   record(state, { contextTokens: 120000, estimated: true })
   assert.equal(reminderText({ state, options }), null)

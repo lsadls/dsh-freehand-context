@@ -2,13 +2,14 @@
 
 `renderSurvey({ session, state, options = DEFAULTS, preview = 24 }) → string`. The block table plus the
 size summary, each fact once: `items=`, `blocks=`, `tok=`, the reminder count with its size and
-`not foldable` on the same line, token totals by role, `request=` when the surface measured one, and
+`not foldable` on the same line, token totals by role, `request=` when the surface measured one, `context=` (the size the trigger fired at) with `aim=` (the target it implies) whenever `state.reminder.tokens` is set and the step computed a verdict, and
 the `fixed=system … + tools …` split when `state.reminder.breakdown` is set. Then one line per block —
 `#n firstSeq-lastSeq tok preview` — with ` reminder`, ` note` (a plugin note, the only item of its block),
 ` user` (a real utterance, the R1 set a fold must go around) or ` empty` as its marker. A plugin note
 folds like any other block, which is why it is `note` and not `user`.
 
-The last line is the `hint:` field `tailHint` renders (`hint:#a-#b,#c-#d`, omitted when nothing is
+The reminder line names the trigger alone, so `context=`/`aim=` is where a curating step reads the two
+numbers. The last line is the `hint:` field `tailHint` renders (`hint:#a-#b,#c-#d`, omitted when nothing is
 foldable), so the spans are on hand whenever the survey is read — including a compression the user asked
 for, which arrives with no reminder line. The table is contiguous above it, and the tool description names the
 field as the fold ranges.
