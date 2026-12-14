@@ -207,7 +207,7 @@ test('a kept {seq} entry with no text survives — the shape foldsToItems emits'
   assert.deepEqual(plan.ranges[0].seqs, [2, 3])
 })
 
-test('rewriting or emptying a user message is refused (R1)', () => {
+test('rewriting or emptying a user message is refused', () => {
   const items = surface.map(item => ({ ...item }))
   items[0] = { seq: 1, text: '' }
   const plan = planEdits({
@@ -577,7 +577,7 @@ test('survey names the block count beside the item count', () => {
 })
 
 test('survey marks real user messages, plugin notes, reminder and empty blocks in the table', () => {
-  // A fold note is user-role but editable history: `isUserUtterance` excludes it for R1, so the table
+  // A fold note is user-role but editable history: `isUserUtterance` excludes it, so the table
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
   // One mark per block line replaces the `user:`/`note:` listings, which re-printed seqs and sizes.
   const view = [

@@ -3,7 +3,9 @@
 `curationPrompt(view, options, ranges) → string`. The auxiliary prompt for delegated curation: a
 terse block listing (number, role, size, preview, call/result pairing) plus the fold rules. The keep
 rule is explicit: every user message stays verbatim and in order, so a user block never enters a fold
-range.
+range. The rules are stated in full in the prompt itself — the auxiliary model never sees this
+package's docs or the main model's tool schema — and an existing summary is named as editable
+history, so a plan may fold it into a newer summary instead of carrying it forever.
 
 ---
 

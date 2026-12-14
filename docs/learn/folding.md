@@ -9,6 +9,12 @@ because restating the problem costs as much output as writing the summary again.
 A real user message is never part of a summary: it stays verbatim and in order, so a fold is split
 around it. Two shapes only: fold to the end, or fold from the earliest tool-bearing block and keep a
 short tail.
+
+A summary is editable history, not evidence: it may be folded into a newer summary that carries its
+conclusions forward. That is the only way an old one leaves the request — a fold replaces blocks, so a
+summary nobody re-folds is a block that stays forever, and a run whose blocks are all folded is left
+holding exactly one summary. Keeping old summaries verbatim is what made them accumulate one per run,
+including the ones that name a stale path or only say `Next: none`.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
 shallow fold comes back over the line next step and pays a second cache break.
 

@@ -18,7 +18,7 @@ spans that name the action and the range in the same sentence.
 
 The line is an ordinary item the model may prune, but never a fold endpoint, because it is re-injected
 on the next step. It is injected with `source.kind === "fhcxt-reminder"` so a host-side compactor can
-tell it from something the user typed, and `isUserUtterance` therefore excludes it from the R1 set.
+tell it from something the user typed, and `isUserUtterance` therefore excludes it from the set a fold must go around.
 
 ## Amended
 

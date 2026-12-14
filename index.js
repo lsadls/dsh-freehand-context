@@ -293,7 +293,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
           return {
             action: 'apply',
             ok: false,
-            rendered: `context edit not applied: fold #${from}-#${to} covers user message block #${userBlock + 1}; user messages are kept verbatim and in order (R1), so split the fold around it — the table now has ${table}`
+            rendered: `context edit not applied: fold #${from}-#${to} covers user message block #${userBlock + 1}; user messages are kept verbatim and in order, so split the fold around it — the table now has ${table}`
           }
         }
         folds.push({ start, end, fromBlock: from, toBlock: to, from: view[start].seq, to: view[end].seq, summary })
