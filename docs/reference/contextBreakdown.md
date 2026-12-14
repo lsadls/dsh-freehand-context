@@ -10,4 +10,4 @@ missing projection service or a throwing read returns `null`.
 
 ---
 
-[The notice line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)

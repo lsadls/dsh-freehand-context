@@ -10,7 +10,7 @@ folds like any other block, which is why it is `note` and not `user`.
 
 The last line is the `hint:` field `tailHint` renders (`hint:#a-#b,#c-#d`, omitted when nothing is
 foldable), so the spans are on hand whenever the survey is read — including a compression the user asked
-for, which arrives with no notice. The table is contiguous above it, and the tool description names the
+for, which arrives with no reminder line. The table is contiguous above it, and the tool description names the
 field as the fold ranges.
 
 `preview` is the only variable cost of the table and it was ~80% of the output: a 52-block surface

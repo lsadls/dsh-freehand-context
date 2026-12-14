@@ -6,4 +6,4 @@ already equals the price are returned unchanged; the input array is never mutate
 
 ---
 
-[The notice line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)

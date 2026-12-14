@@ -23,7 +23,7 @@ Single-context repo (most repos, including this one):
 └── src/
 ```
 
-This repo is single-context: one package, one FHCXT mechanism. `GLOSSARY.md` holds the vocabulary; `docs/adr/` is created lazily when a decision needs one.
+This repo is single-context: one package, one FHCXT mechanism. `GLOSSARY.md` holds the vocabulary and `docs/adr/` the decisions that are hard to reverse.
 
 Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
 

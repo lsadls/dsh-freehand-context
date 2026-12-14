@@ -8,7 +8,7 @@ foldable block.
 
 The tool description names these spans as the fold ranges, so the model sends each run as one entry
 and derives no boundary from the table. `survey` prints the same field as its last line, so a
-compression the user asked for has the spans without a notice.
+compression the user asked for has the spans without a reminder line.
 
 A real user message is kept verbatim and in order, so it is not part of any run and no span crosses
 it. The cache cost is deliberately not printed: the model acts on the span, and a token figure beside

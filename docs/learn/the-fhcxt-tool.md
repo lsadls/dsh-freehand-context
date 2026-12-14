@@ -4,7 +4,7 @@ The same edits, available to the model inside the step: `action="survey"` prints
 and the `hint:` fold spans, `action="apply"` commits `folds` in one write. Refusals name what to fix and the
 table's current size, so a retry does not need another survey. A fold is not incremental: it
 replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
-would carry belong to a table that no longer exists. The notice asks for one `apply` call carrying
+would carry belong to a table that no longer exists. The reminder line asks for one `apply` call carrying
 every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
 than resolved against the moved blocks, and the refusal names the shift each folded span caused
 (`#a-#b moved up by b-a`) so a retry does not have to re-read the table for it. Nothing prunes tool results the model

@@ -33,11 +33,11 @@ refusal repeats only when it says something new: the same refusal for another re
 edit stays silent until an edit lands.
 
 The line is an ordinary item: the model may shorten or prune it like anything else. It is not a
-block, though — a notice is re-injected on the next step, so it can never be a fold endpoint (see
+block, though — a reminder line is re-injected on the next step, so it can never be a fold endpoint (see
 [Blocks](blocks.md)).
 
 The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor
-reads to tell this notice from something the user typed.
+reads to tell this reminder line from something the user typed.
 
 ---
 
