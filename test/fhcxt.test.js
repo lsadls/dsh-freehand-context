@@ -10,7 +10,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
-import { homedir } from 'node:os'
+import { readFileSync, mkdtempSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   blockRanges,
   foldsToItems,
@@ -27,6 +29,10 @@ import {
   contextBreakdown,
   withPrices
 } from '../index.js'
+import { buildItems } from '../lib/surface.js'
+import { createState } from '../lib/state.js'
+import { createCuration } from '../lib/curation.js'
+import { createMirror } from '../lib/mirror.js'
 
 // The summary check resolves `open:` and body paths against a workspace, so the tests pin it to the
 // repository root instead of the runner's cwd: a bare file name is checked for existence there, and
@@ -34,6 +40,34 @@ import {
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 
 const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
+
+/**
+ * A session state for the pure-layer tests. `createState` is the module's own factory, so a test that
+ * sets a facet is testing the shape production uses rather than a hand-rolled stub.
+ */
+const freshState = ({
+  tokens = null,
+  view = null,
+  nodes = null,
+  breakdown = null,
+  status = null,
+  fresh = false
+} = {}) => {
+  const state = createState({
+    path: '.fhcxt/s/context.json',
+    workspace: '.',
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  state.meter.tokens = tokens
+  state.meter.nodes = nodes
+  state.meter.breakdown = breakdown
+  state.surface.view = view
+  state.status.text = status
+  state.status.fresh = fresh
+  return state
+}
 
 const messageOf = item => {
   const content = []
@@ -63,6 +97,39 @@ const sessionOf = (items, extraEvents = []) => {
     readEvents: async (fromSeq, toSeqExclusive) => events.slice(fromSeq, toSeqExclusive),
     deriveEventMessage(event) {
       return event.data.message
+    }
+  }
+}
+
+/** A session stub that also records appends, so the commit path can be exercised end to end. */
+const mutableSession = items => {
+  const events = items.map(eventOf)
+  const bySeq = new Map(events.map(event => [event.seq, event]))
+  const nodes = items.map(item => String(item.seq))
+  let next = events[events.length - 1].seq + 1
+  return {
+    get seq() {
+      return next
+    },
+    surface: { nodes },
+    eventAt: seq => bySeq.get(Number(seq)),
+    readEvents: async (fromSeq, toSeqExclusive) => events.slice(fromSeq, toSeqExclusive),
+    // A `user/message` append carries the message itself; a `tool/result` append carries it under
+    // `message`. The real session derives both, so the stub has to as well.
+    deriveEventMessage: event => event.data?.message ?? (event.data?.role ? event.data : undefined),
+    append(type, data, options = {}) {
+      const event = { seq: next, type, data, ...options }
+      events.push(event)
+      bySeq.set(next, event)
+      if (options?.surfaceOp === 'append') {
+        nodes.push(String(next))
+      } else if (options?.surfaceOp?.op === 'replace') {
+        const from = nodes.findIndex(node => Number(node) === Number(options.surfaceOp.startSeq))
+        const to = nodes.findIndex(node => Number(node) === Number(options.surfaceOp.endSeq))
+        if (from >= 0 && to >= from) nodes.splice(from, to - from + 1, String(next))
+      }
+      next += 1
+      return event
     }
   }
 }
@@ -114,7 +181,12 @@ test('a kept {seq} entry with no text survives — the shape foldsToItems emits'
   // This is the regression that made every fold across a user turn impossible: the plan read the
   // missing text as an empty string and then refused the user message as emptied.
   const items = foldsToItems(surface, [{ start: 1, end: 2, from: 2, to: 3, summary: 'next: x\nnote' }])
-  const plan = planEdits(surface, { items }, known, {})
+  const plan = planEdits({
+    view: surface,
+    document: { items },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.equal(plan.reject, undefined)
   assert.equal(plan.ranges.length, 1)
   assert.deepEqual(plan.ranges[0].seqs, [2, 3])
@@ -123,25 +195,35 @@ test('a kept {seq} entry with no text survives — the shape foldsToItems emits'
 test('emptying a user message is refused (R1)', () => {
   const items = surface.map(item => ({ ...item }))
   items[0] = { seq: 1, text: '' }
-  const plan = planEdits(surface, { items }, known, {})
+  const plan = planEdits({
+    view: surface,
+    document: { items },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(plan.reject, /item 1 is a user message/)
 })
 
 test('an unknown or repeated seq is refused', () => {
-  const unknown = planEdits(surface, { items: [{ seq: 99, text: 'x' }] }, known, {})
+  const unknown = planEdits({
+    view: surface,
+    document: { items: [{ seq: 99, text: 'x' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(unknown.reject, /99 is not in your context/)
 
-  const twice = planEdits(
-    surface,
-    {
+  const twice = planEdits({
+    view: surface,
+    document: {
       items: [
         { seq: 1, text: 'go' },
         { seq: 1, text: 'go' }
       ]
     },
-    known,
-    {}
-  )
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(twice.reject, /item 1 appears twice/)
 })
 
@@ -150,44 +232,74 @@ test('keeping an item added after the mirror was written is a no-op, not a refus
   // re-read sends it back to the same file: the unseen id never appears there and every attempt is
   // refused the same way. Carrying it unchanged costs nothing, since `dropped` only filters known ids.
   const view = [...surface, { seq: 6, role: 'user', text: 'the new turn' }]
-  const kept = planEdits(view, { items: [...surface.map(item => ({ seq: item.seq })), { seq: 6 }] }, known, {})
+  const kept = planEdits({
+    view: view,
+    document: { items: [...surface.map(item => ({ seq: item.seq })), { seq: 6 }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.equal(kept.reject, undefined)
   assert.equal(
     kept.edits.some(edit => edit.seq === 6),
     false
   )
-  const verbatim = planEdits(view, { items: [{ seq: 1 }, { seq: 6, text: 'the new turn' }] }, known, {})
+  const verbatim = planEdits({
+    view: view,
+    document: { items: [{ seq: 1 }, { seq: 6, text: 'the new turn' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.equal(verbatim.reject, undefined)
 })
 
 test('rewriting or spanning an item added after the mirror was written is still refused', () => {
   const view = [...surface, { seq: 6, role: 'user', text: 'the new turn' }]
-  const rewrite = planEdits(view, { items: [{ seq: 6, text: 'edited' }] }, known, {})
+  const rewrite = planEdits({
+    view: view,
+    document: { items: [{ seq: 6, text: 'edited' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(rewrite.reject, /Item 6 was added after the mirror you read was written/)
   assert.match(rewrite.reject, /fhcxt survey/)
 
-  const span = planEdits(view, { items: [{ replaces: [5, 6], text: 'next: x' }] }, known, {})
+  const span = planEdits({
+    view: view,
+    document: { items: [{ replaces: [5, 6], text: 'next: x' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(span.reject, /"replaces" \[5, 6\]: item 6 was added after the mirror you read was written/)
   assert.match(span.reject, /fhcxt survey/)
 })
 
 test('a backwards replaces span is refused', () => {
-  const plan = planEdits(surface, { items: [{ replaces: [3, 2], text: 'x' }] }, known, {})
+  const plan = planEdits({
+    view: surface,
+    document: { items: [{ replaces: [3, 2], text: 'x' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(plan.reject, /is backwards/)
 })
 
 test('a span that separates a tool call from its result is refused', () => {
-  const plan = planEdits(
-    surface,
-    { items: [{ replaces: [2, 2], text: 'x' }, { seq: 1 }, { seq: 3 }, { seq: 4 }, { seq: 5 }] },
-    known,
-    {}
-  )
+  const plan = planEdits({
+    view: surface,
+    document: { items: [{ replaces: [2, 2], text: 'x' }, { seq: 1 }, { seq: 3 }, { seq: 4 }, { seq: 5 }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.match(plan.reject, /tool call "c1"/)
 })
 
 test('a dropped tool result is shortened to [pruned], a dropped call-carrying reply is kept', () => {
-  const plan = planEdits(surface, { items: [{ seq: 1 }, { seq: 4 }, { seq: 5 }] }, known, {})
+  const plan = planEdits({
+    view: surface,
+    document: { items: [{ seq: 1 }, { seq: 4 }, { seq: 5 }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
   assert.equal(plan.reject, undefined)
   assert.ok(plan.edits.some(edit => edit.seq === 3 && edit.text === '[pruned]'))
   assert.ok(plan.notes.some(note => note.includes('item 2 carries tool calls')))
@@ -269,11 +381,21 @@ test('a call still executing does not block a plan that keeps it', () => {
   ]
   const knownExecuting = new Set([1, 2, 3])
 
-  const kept = planEdits(executing, { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }] }, knownExecuting, {})
+  const kept = planEdits({
+    view: executing,
+    document: { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }] },
+    knownSeqs: knownExecuting,
+    workspace: repoRoot
+  })
   assert.equal(kept.reject, undefined)
   assert.equal(kept.ranges.length, 1)
 
-  const covering = planEdits(executing, { items: [{ replaces: [1, 3], text: 'next: x' }] }, knownExecuting, {})
+  const covering = planEdits({
+    view: executing,
+    document: { items: [{ replaces: [1, 3], text: 'next: x' }] },
+    knownSeqs: knownExecuting,
+    workspace: repoRoot
+  })
   assert.match(covering.reject, /tool call "now"/)
 })
 
@@ -310,12 +432,12 @@ test('an executing call is allowed even when a meter line follows it', () => {
     { seq: 2, role: 'assistant', text: '', toolCalls: [call('now')] },
     { seq: 3, role: 'user', text: 'CURATE status: idle' }
   ]
-  const plan = planEdits(
-    view,
-    { items: [{ replaces: [1, 1], text: 'next: x' }, { seq: 2 }, { seq: 3 }] },
-    new Set([1, 2, 3]),
-    {}
-  )
+  const plan = planEdits({
+    view: view,
+    document: { items: [{ replaces: [1, 1], text: 'next: x' }, { seq: 2 }, { seq: 3 }] },
+    knownSeqs: new Set([1, 2, 3]),
+    workspace: repoRoot
+  })
   assert.equal(plan.reject, undefined)
   assert.equal(plan.ranges.length, 1)
 })
@@ -337,7 +459,9 @@ test('tailHint counts meter lines in the re-sent figure', () => {
 test('survey names the block count beside the item count', () => {
   // `items=` counts surface items with meter lines removed while block numbers include them, so the
   // two numbers differ; a model reading `items=` as the block count folds one block too far.
-  const lines = renderSurvey(sessionOf(surface), { status: '' }, { maxItemChars: 0 }).split('\n')
+  const lines = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } }).split(
+    '\n'
+  )
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
@@ -345,7 +469,7 @@ test('the description and the notice ask for one apply call, not one per fold', 
   // A model that folds one run per call spends a whole step per fold, and each step re-sends the
   // surface the previous fold just shortened. The notice is the only entry point a prompt-less profile
   // has, so it names the batching; the tool's description carries the contract behind it.
-  const tool = createFhcxtTool({ stateFor: () => ({ status: '' }), adopt: async () => ({ ok: true }), options: {} })
+  const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.match(tool.description, /every fold in one `apply` call/)
   assert.match(tool.parameters.properties.folds.description, /every fold in one call/)
 })
@@ -353,7 +477,7 @@ test('the description and the notice ask for one apply call, not one per fold', 
 test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
   // `foldsToItems` keys runs by surface index, so numbers from before a fold resolve against whatever
   // moved up — the reply still says `applied:` and the evidence the model meant to keep is gone.
-  const state = { status: '', view: surface }
+  const state = freshState({ view: surface })
   const adopted = []
   const adopt = async () => {
     adopted.push(1)
@@ -381,7 +505,7 @@ test('a second apply without a survey in between is refused instead of folding t
 
 test('an unknown action is refused instead of falling through to apply', async () => {
   // A misspelled action used to run the apply branch, so a typo folded the history it meant to inspect.
-  const state = { status: '' }
+  const state = freshState()
   const adopted = []
   const adopt = async (_s, _st, body) => {
     adopted.push(body)
@@ -397,7 +521,7 @@ test('an unknown action is refused instead of falling through to apply', async (
 })
 
 test('survey ignores folds and says so', async () => {
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -411,23 +535,16 @@ test('survey ignores folds and says so', async () => {
 })
 
 test('the reminder names the tool and prices the cache break it asks for', () => {
-  const state = () => ({
-    meter: { contextTokens: 120000 },
-    baselineTokens: 100000,
-    view: [
-      { seq: 1, role: 'user', text: 'hello' },
-      { seq: 2, role: 'tool', callId: 'c1', text: 'x'.repeat(4000) }
-    ],
-    edits: 0,
-    lastEdit: null,
-    path: '.fhcxt/s/context.json',
-    meterSteps: 0,
-    toolTokensBaseline: null,
-    status: null,
-    statusFresh: false
-  })
+  const state = () =>
+    freshState({
+      tokens: { contextTokens: 120000 },
+      view: [
+        { seq: 1, role: 'user', text: 'hello' },
+        { seq: 2, role: 'tool', callId: 'c1', text: 'x'.repeat(4000) }
+      ]
+    })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const first = meterText(state(), 1, 1, options)
+  const first = meterText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
   assert.equal(
@@ -437,8 +554,8 @@ test('the reminder names the tool and prices the cache break it asks for', () =>
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
-  same.meter.contextTokens += 40000
-  const again = meterText(same, 1, 2, options)
+  same.meter.tokens.contextTokens += 40000
+  const again = meterText({ state: same, options })
   assert.match(again, /^Use fhcxt \|/)
 })
 
@@ -446,34 +563,18 @@ test('a refusal the model has already read is announced once, not every step', (
   // A model that keeps resending the same bad edit re-runs `adopt` every step; a status line that
   // never changes is read as housekeeping and costs a notice per step, so the second identical
   // refusal stays silent. A different refusal, or any status after a real edit, shows again.
-  const state = () => ({
-    meter: { contextTokens: 100 },
-    baselineTokens: 100,
-    view: [{ seq: 1, role: 'user', text: 'hello' }],
-    edits: 0,
-    lastEdit: null,
-    path: '.fhcxt/s/context.json',
-    meterSteps: 0,
-    toolTokensBaseline: null,
-    status: null,
-    statusFresh: false
-  })
+  const state = () => freshState({ tokens: { contextTokens: 100 }, view: [{ seq: 1, role: 'user', text: 'hello' }] })
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = state()
-  first.status = 'context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey'
-  first.statusFresh = true
-  assert.match(meterText(first, 1, 1, options), /^fhcxt status: context edit not applied/)
-  first.statusFresh = true
-  assert.equal(meterText(first, 1, 2, options), null)
-  first.status = 'context edit not applied: item 9 is not in your context'
-  first.statusFresh = true
-  assert.match(meterText(first, 1, 3, options), /item 9 is not in your context/)
+  first.status.set('context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey')
+  assert.match(meterText({ state: first, options }), /^fhcxt status: context edit not applied/)
+  assert.equal(meterText({ state: first, options }), null)
+  first.status.set('context edit not applied: item 9 is not in your context')
+  assert.match(meterText({ state: first, options }), /item 9 is not in your context/)
   // A success is never suppressed: the same fold can land twice in one session.
-  first.status = 'context edit applied: 1 change'
-  first.statusFresh = true
-  assert.match(meterText(first, 1, 4, options), /context edit applied/)
-  first.statusFresh = true
-  assert.match(meterText(first, 1, 5, options), /context edit applied/)
+  first.status.set('context edit applied: 1 change')
+  assert.match(meterText({ state: first, options }), /context edit applied/)
+  assert.match(meterText({ state: first, options }), /context edit applied/)
 })
 
 test('`recall` lists folds from the session log and returns their originals', async () => {
@@ -495,7 +596,7 @@ test('`recall` lists folds from the session log and returns their originals', as
     { seq: 5, role: 'user', text: '[context pruned: 3 messages]' }
   ]
   const session = sessionOf(visible, [...originals.map(eventOf), replacement])
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -544,7 +645,7 @@ test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped',
     ...eventOf({ seq: 3, role: 'user', text: '[context pruned: 1 message]' })
   }
   const session = sessionOf([{ seq: 1, role: 'user', text: 'task' }], [eventOf(original), replacement])
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -562,7 +663,7 @@ test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped',
 })
 
 test('`recall` caches the fold index until the session log grows', async () => {
-  const state = { status: '' }
+  const state = freshState()
   let reads = 0
   const events = [eventOf({ seq: 1, role: 'user', text: 'task' })]
   const session = {
@@ -594,6 +695,56 @@ test('`recall` caches the fold index until the session log grows', async () => {
   const list = await tool.execute({ action: 'recall' }, exec)
   assert.equal(reads, 2)
   assert.match(list.rendered, /fold 2: seqs 1 \(1 item, /)
+})
+
+test('adopt commits a fold through the same seam a file edit uses', async () => {
+  // The tool, the delegated plan and the file watcher all commit through this one function, so the
+  // commit path is tested here rather than through any of its three callers.
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [
+    { start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'next: x\nran rg' }
+  ])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  assert.match(state.status.text, /^context edit applied: 1 change/)
+  assert.equal(state.status.count, 1)
+  // The baseline is re-armed: the recorded usage describes the request made before this edit.
+  assert.equal(state.meter.baselineStale, true)
+  assert.equal(state.meter.baselineTokens, null)
+  assert.equal(state.surface.lastStepInput, 0)
+
+  // The mirror is the post-edit surface: the span became one item, the rest kept their seqs.
+  const written = JSON.parse(readFileSync(state.path, 'utf8'))
+  assert.equal(written.items.length, 4)
+  // The span became one new item (seq 6) at the position it covered; the rest keep their ids.
+  assert.deepEqual(
+    written.items.map(item => item.seq),
+    [1, 6, 4, 5]
+  )
+  assert.equal(state.surface.written, readFileSync(state.path, 'utf8'))
+
+  // A plan whose ids the surface no longer holds is refused as text, and nothing is overwritten.
+  const again = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(again.ok, false)
+  assert.match(state.status.text, /^context edit not applied: /)
+  assert.equal(JSON.parse(readFileSync(state.path, 'utf8')).items.length, 4)
 })
 
 test('itemTokens counts the arguments of a tool call, not only its text', () => {
@@ -641,25 +792,25 @@ test('contextBreakdown unwraps the projection envelope and rejects a bare read',
 })
 
 test('survey prints the immovable split when the harness reported one', () => {
-  const state = { breakdown: { systemTokens: 1234, toolsTokens: 567 } }
-  const text = renderSurvey(sessionOf(surface), state)
+  const state = freshState({ breakdown: { systemTokens: 1234, toolsTokens: 567 } })
+  const text = renderSurvey({ session: sessionOf(surface), state })
   assert.match(text, /^fixed=system 1\.2k \+ tools 567$/m)
 })
 
 test('survey prices its table and role split from the measured nodes', () => {
-  const state = {
-    measurementNodes: new Map([
+  const state = freshState({
+    nodes: new Map([
       [3, 4321],
       [5, 1234]
     ])
-  }
-  const text = renderSurvey(sessionOf(surface), state)
+  })
+  const text = renderSurvey({ session: sessionOf(surface), state })
   // Items 3 and 5 are the measured ones: the ranking, the table and the role split must use the
   // node price; before this, only the meter line was priced and survey reported estimates.
   assert.match(text, /3:t:4\.3k/)
   assert.match(text, /5:a:1\.2k/)
   assert.match(text, /tool=1\/4\.3k/)
-  const total = withPrices(surface, state).reduce(
+  const total = withPrices(surface, state.meter).reduce(
     (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),
     0
   )

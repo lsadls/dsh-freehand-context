@@ -39,6 +39,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `lib/` splits the plugin along its seams: `surface`, `plan`, `prompt`, `recall`, `meter`, `options`,
+  `state`, `mirror`, `curation`, `delegate`, `survey`. `index.js` keeps only assembly (`name`, the tool
+  description, `createFhcxtTool`, `apply`) and re-exports the same 23 public names.
+  `createCuration({ options, debug, write, estimate }) → { adopt }` is the one commit path for the file
+  watcher, `fhcxt apply`, and the delegated plan; `createDelegate({ options, debug, llmOf, adopt }) →
+{ curate }`, `createMirror({ debug }) → { write }`, and `createState({ path, workspace, tokenMeter,
+sessionProjections, seq })` are its neighbours. `package.json` ships `lib/` and `npm run check`
+  syntax-checks every module.
+- `test/fhcxt.test.js` covers the commit path through `adopt()` (`adopt commits a fold through the
+same seam a file edit uses`). That path had no test and exposed two bugs now fixed: `planEdits` was
+  called with an object while still declared positional, and `lib/plan.js` used `randomUUID` without
+  importing it.
+
 - `docs/quick-start/`, `docs/learn/` and `docs/reference/`, one directory per section and one file per concept or export: install and mount, the nine concepts in the order they depend on each other, then the configuration fields, the tool's parameters, and one file per public export. Packed by the `docs/` entry in `files`.
 
 - The `fhcxt` tool (`action: survey | apply`), which replaces the `scripts/curate.py` shell workflow: `survey` prints the size summary and the block table, `apply` takes `folds: [{from, to, summary}]` with integer block numbers and commits every run in one write (`origin: 'tool'`, so no file round-trip). Registered from the plugin itself, so a fold costs one tool call instead of a shell command plus a file edit.
@@ -53,6 +66,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Six exports now take one options object instead of positional arguments: `planEdits({ view, document,
+knownSeqs, workspace })`, `meterText({ state, options, reuse })`, `renderSurvey({ session, state,
+options, preview, top })`, `curateReason({ contextTokens, baselineTokens, curate, naggedAt,
+naggedStep, step })`, `pricedToken(item, meter)`, and `withPrices(items, meter)`. `planEdits` no
+  longer accepts an unused `options` argument or defaults `workspace` to `process.cwd()`.
+- Session state is grouped into `surface`, `meter`, and `status` instead of 30+ flat fields.
+  `status.set()`, `status.line()`, `status.endStep()`, and `status.reset()` own the status-line
+  lifecycle, including the once-per-refusal rule. `estimate()` now returns `{ contextTokens, nodes,
+breakdown }` without writing; `record(state, measurement)` adopts it.
 - R3's summary checks are **advisory**: a summary whose `open:` path is missing, whose command is not verbatim in the folded span, or that names a path neither in the span nor on disk is still written, and the mismatch comes back as `Notes:` on the same `applied:` status. Refusing cost the model a full re-send of the summary plus another round, and output is the most expensive thing in the request (4x uncached input); every one of these checks is a heuristic that misfires on prose (a bare `dsh.json` in a conclusion line, a path quoted from an earlier block), so a wrong guess must not cost a round. `next:` missing is a note too.
 - `survey`'s first line names the block count next to the item count (`items=N blocks=M tok=…`): `items=` excludes meter lines while block numbers include them, so a model reading `items=` as the block count folded one block too far and paid a refusal. The tool path's `applied:` line also carries `cacheTailNote`, and its folds echo `fromBlock`/`toBlock` like the delegated plan does.
 - `#end` now means the last **foldable** block — only trailing meter lines are skipped — in both `tailHint` and `scripts/curate.py`; the block map marks meter blocks and `biggestBlocks` skips them.

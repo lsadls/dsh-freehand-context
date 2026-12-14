@@ -1,16 +1,21 @@
 # meterText
 
-`meterText(state, turn, step, options, reuse) → string | null`. Renders the notice for this step, or
+`meterText({ state, options, reuse = false }) → string | null`. Renders the notice for this step, or
 `null` when there is nothing to say. A firing step is the tool name (`Use fhcxt`) plus the trigger and
 its target, then the fold shape from `tailHint`. The tool's own schema carries the arguments, so the
 notice names none of them, and everything the `survey` action prints (sizes, block ranking, per-role
-split) is left out rather than duplicated on every curating step. Before rendering, `state.view` is
-priced with `withPrices`, so `tailHint` works on the harness's per-seq prices.
+split) is left out rather than duplicated on every curating step. Before rendering, `state.surface.view`
+is priced with `withPrices(..., state.meter)`, so `tailHint` works on the harness's per-seq prices.
 
-`state.statusFresh` adds the `fhcxt status:` line. Refusal statuses (`context edit not applied:`,
-`curate delegation rejected the plan:`) are printed only when they differ from `state.lastRefusal`,
-which the line sets and `write()` clears: resending the same bad edit is silent, while a different
-refusal, a refusal after a real edit, and every applied status still print.
+`reuse` is the second rendering of the same step, after a delegated fold: it does not advance
+`state.meter.steps`, and it re-judges the new size only when the delegated plan was applied. The
+probe's verdict is otherwise reused, so a second rendering cannot re-arm the repeat-step timer.
+
+`state.status.fresh` makes the line carry `state.status.line()`. Refusal statuses (`context edit not
+applied:`, `curate delegation rejected the plan:`) are printed only when they differ from
+`state.status.refusal`, which the line sets and `write()` clears through `status.reset()`: resending
+the same bad edit is silent, while a different refusal, a refusal after a real edit, and every applied
+status still print.
 
 ---
 
