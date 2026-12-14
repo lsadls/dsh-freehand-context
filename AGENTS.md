@@ -19,7 +19,14 @@ DeepSeek Harness 插件包：把会话当作可编辑的上下文文件，需要
 
 `.husky/pre-commit` 跑 `lint-staged`、`npm run check`、`npm test`；husky 由 `npm run prepare` 安装，`core.hooksPath` 指向本仓库的 `.husky/_`。
 
+`.husky/_` 是 `npm run prepare` 生成的目录，被 `.gitignore` 排除：新克隆或重新 `git init` 后先跑一次 `npm run prepare`，否则 `core.hooksPath` 指向一个空目录，commit 静默跳过全部检查。
+
 验证只走这个 hook：改完直接 `git commit`，不要再手动跑 `node --test`、`npm run check` 或 `prettier --check` —— 同一批检查跑两遍是白花时间。hook 失败时只按失败项修，不必重跑其余项。
+
+## 仓库
+
+- `.gitignore` 只管依赖、生成物与本地产物：`node_modules/`、`.husky/_`、`.fhcxt/`、日志、缓存与测试输出、`.tgz` 包、`.env*`、编辑器/系统噪声。
+- `package-lock.json` 入库，不要 ignore 它。
 
 ## 不变量
 
