@@ -66,8 +66,8 @@ same seam a file edit uses`). That path had no test and exposed two bugs now fix
 
 ### Changed
 
-- The `fhcxt` description opens with `上下文压缩完全由你管理。` so the tool states that compression
-  is the model's responsibility before it names the notice that calls for it.
+- The `fhcxt` description opens with `Context compression is entirely your responsibility.` so the tool
+  states that compression is the model's responsibility before it names the notice that calls for it.
 - The meter notice now opens with `use fhcxt to compress now` instead of `Use fhcxt`; the
   delegation trigger matches the same `NOTICE_HEAD` constant, and `isMeterItem` still recognises old
   `Use fhcxt` surfaces.
