@@ -48,6 +48,7 @@ import {
   blockRanges,
   buildItems,
   grouped,
+  instructionAuthority,
   isUserUtterance,
   itemOf,
   pricedToken,
@@ -285,6 +286,23 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         }
         const start = ranges[from - 1].start
         const end = ranges[to - 1].end
+        const authority = instructionAuthority(view)
+        const authorityBlock =
+          authority === undefined
+            ? -1
+            : ranges.findIndex(
+                (range, index) =>
+                  index + 1 >= from &&
+                  index + 1 <= to &&
+                  view.slice(range.start, range.end + 1).some(item => item.seq === authority)
+              )
+        if (authorityBlock >= 0) {
+          return {
+            action: 'apply',
+            ok: false,
+            rendered: `context edit not applied: fold #${from}-#${to} covers block #${authorityBlock + 1}, the workspace instructions in force; fold around it — the table now has ${table}`
+          }
+        }
         const userBlock = ranges.findIndex(
           (range, index) =>
             index + 1 >= from && index + 1 <= to && view.slice(range.start, range.end + 1).some(isUserUtterance)
@@ -598,6 +616,7 @@ export {
   blockRanges,
   cacheTailNote,
   contextBreakdown,
+  instructionAuthority,
   isReminderItem,
   itemTokens,
   pricedToken,

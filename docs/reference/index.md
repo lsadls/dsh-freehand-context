@@ -18,6 +18,7 @@ Every configuration field, the `fhcxt` tool's parameters, and every public expor
 - [`blockRanges`](blockRanges.md)
 - [`isReminderItem`](isReminderItem.md)
 - [`isUserUtterance`](isUserUtterance.md)
+- [`instructionAuthority`](instructionAuthority.md)
 - [`foldsToItems`](foldsToItems.md)
 - [`planEdits`](planEdits.md)
 - [`summaryTiersText`](summaryTiersText.md)

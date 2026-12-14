@@ -11,7 +11,9 @@ and derives no boundary from the table. `survey` prints the field as its last li
 surface that does: the reminder line names the trigger alone.
 
 A real user message is kept verbatim and in order, so it is not part of any run and no span crosses
-it. The cache cost is deliberately not printed: the model acts on the span, and a token figure beside
+it. The workspace instructions in force ([`instructionAuthority`](instructionAuthority.md)) split the
+runs the same way: a span crossing that block would be refused, so a hint that named it would cost the
+round trip it exists to save. The cache cost is deliberately not printed: the model acts on the span, and a token figure beside
 it is one more number to reconcile with the survey. Reminder blocks are never endpoints, so leading and
 trailing reminder blocks are trimmed from each run; a reminder between two foldable blocks stays inside.
 

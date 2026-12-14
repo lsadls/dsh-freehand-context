@@ -31,6 +31,17 @@ A user-role **Item** the user typed. Kept verbatim and in order: no **Fold range
 edit rewrites it.
 _Avoid_: user message, user turn, prompt
 
+**Instruction snapshot**:
+A user-role **Item** the host injects carrying the workspace instructions. The host re-sends the whole
+document, so a later snapshot supersedes every earlier one. Editable history, not a **User utterance**.
+_Avoid_: system prompt, rules message, AGENTS.md block
+
+**Instruction snapshot in force**:
+The last **Instruction snapshot** on the **Surface** — the instructions the model is working under.
+Neither folded nor rewritten; every earlier snapshot is retired without being asked, since the one in
+force already supersedes it.
+_Avoid_: current prompt, active rules
+
 **Note**:
 A user-role **Item** the plugin wrote itself — the **Summary** of a **Fold**, or an edit's
 replacement. Editable history, unlike a **User utterance**.

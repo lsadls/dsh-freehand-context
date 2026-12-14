@@ -5,8 +5,9 @@ size summary, each fact once: `items=`, `blocks=`, `tok=`, the reminder count wi
 `not foldable` on the same line, token totals by role, `request=` when the surface measured one, `context=` (the size the trigger fired at) with `aim=` (the target it implies) whenever `state.reminder.tokens` is set and the step computed a verdict, and
 the `fixed=system … + tools …` split when `state.reminder.breakdown` is set. Then one line per block —
 `#n firstSeq-lastSeq tok preview` — with ` reminder`, ` note` (a plugin note, the only item of its block),
-` user` (a real utterance, which a fold must go around) or ` empty` as its marker. A plugin note
-folds like any other block, which is why it is `note` and not `user`.
+` user` (a real utterance, which a fold must go around), ` instructions` (the workspace instructions in
+force, neither folded nor rewritten) or ` empty` as its marker. A plugin note folds like any other
+block, which is why it is `note` and not `user`.
 
 The reminder line names the trigger alone, so `context=`/`aim=` is where a curating step reads the two
 numbers. The last line is the `hint:` field `tailHint` renders (`hint:#a-#b,#c-#d`, omitted when nothing is

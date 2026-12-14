@@ -10,6 +10,13 @@ A real user message is never part of a summary: it stays verbatim and in order, 
 around it. Two shapes only: fold to the end, or fold from the earliest tool-bearing block and keep a
 short tail.
 
+Workspace instructions are the exception that proves the rule. The host re-sends the whole document,
+so a later snapshot supersedes every earlier one: `planEdits` retires the old copies without being
+asked — a prompt rule would be one more thing to remember and one more way to fail — and only the
+snapshot in force stays, protected by the validators and marked ` instructions` in `survey`. Nothing is
+retired before that snapshot has been read, because until then the old copy is what the model is
+working under.
+
 A summary is editable history, not evidence: it may be folded into a newer summary that carries its
 conclusions forward. That is the only way an old one leaves the request — a fold replaces blocks, so a
 summary nobody re-folds is a block that stays forever, and a run whose blocks are all folded is left

@@ -1012,3 +1012,116 @@ test('resolveContextPath expands ~, keeps relative paths in the workspace, and s
   assert.equal(resolveContextPath('/w', '/abs/context.json', 'abc', false), '/abs/context.json')
   assert.equal(resolveContextPath('/w', '~/.dsh/context.json', 'abc', false), `${homedir()}/.dsh/context.json`)
 })
+
+// A workspace-instructions snapshot: the host re-sends the whole document, so a later one supersedes
+// every earlier copy. `sourceKind` is the host's stamp, not a text pattern.
+const instructionsView = [
+  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions' },
+  { seq: 2, role: 'user', text: 'do it', sourceKind: 'user' },
+  { seq: 3, role: 'assistant', text: 'ok' },
+  { seq: 4, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions' },
+  { seq: 5, role: 'assistant', text: 'after' }
+]
+const instructionsKnown = new Set([1, 2, 3, 4, 5])
+const keepAllInstructions = { items: instructionsView.map(item => ({ seq: item.seq })) }
+
+test('a superseded instruction snapshot is retired without being asked', () => {
+  // Retiring an old copy is housekeeping, not a judgement: the prompt does not have to mention it, and
+  // a model that kept the block in its file still gets it folded.
+  const plan = planEdits({ view: instructionsView, document: keepAllInstructions, knownSeqs: instructionsKnown })
+  assert.equal(plan.reject, undefined)
+  assert.deepEqual(
+    plan.ranges.map(range => [range.startSeq, range.endSeq, range.auto === true]),
+    [[1, 1, true]]
+  )
+  // Nothing is retired until the snapshot in force has been read: before that, the old copy is the
+  // instructions the model is working under.
+  const unread = planEdits({
+    view: instructionsView,
+    document: keepAllInstructions,
+    knownSeqs: new Set([1, 2, 3, 5])
+  })
+  assert.equal(unread.reject, undefined)
+  assert.deepEqual(unread.ranges, [])
+})
+
+test('the instruction snapshot in force is neither folded nor rewritten', () => {
+  const covered = planEdits({
+    view: instructionsView,
+    document: { items: [{ replaces: [3, 4], text: 'next: x' }, { seq: 1 }, { seq: 2 }, { seq: 5 }] },
+    knownSeqs: instructionsKnown
+  })
+  assert.match(covered.reject, /covers item 4, the workspace instructions in force/)
+  const rewritten = planEdits({
+    view: instructionsView,
+    document: { items: [{ seq: 1 }, { seq: 2 }, { seq: 3 }, { seq: 4, text: 'shortened' }, { seq: 5 }] },
+    knownSeqs: instructionsKnown
+  })
+  assert.match(rewritten.reject, /item 4 is the workspace instructions in force/)
+})
+
+test('a delegated plan and the tool apply both refuse the instruction snapshot in force', () => {
+  const ranges = blockRanges(instructionsView)
+  const plan = parseCurationPlan(
+    JSON.stringify({ folds: [{ from: 4, to: 4, summary: 'next: x' }] }),
+    instructionsView,
+    ranges
+  )
+  assert.match(plan.reject, /covers item 4, the workspace instructions in force/)
+  // The delegate cannot see the validator, so the listing carries the mark it has to respect.
+  const prompt = curationPrompt(instructionsView, {}, ranges)
+  assert.match(prompt, /^#4 user instructions /m)
+})
+
+test('tailHint does not cross the instruction snapshot in force', () => {
+  // A hint naming a span across the protected block would be refused by the validator, which is the
+  // one round trip the hint exists to save.
+  assert.equal(tailHint(instructionsView), 'hint:#1-#1,#3-#3,#5-#5')
+})
+
+test('survey marks the instruction snapshot in force', () => {
+  const text = renderSurvey({
+    session: sessionOf(instructionsView),
+    state: freshState(),
+    options: { maxItemChars: 0 }
+  })
+  assert.match(text, /^#4 4 \S+ instructions AGENTS v2$/m)
+  assert.match(text, /^#1 1 \S+ note AGENTS v1$/m)
+})
+
+test('a retired instruction snapshot is committed as the plugin`s own collapse', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(instructionsView)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const view = buildItems(session, 0)
+  const items = view.map(item => ({ seq: item.seq }))
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  // The old copy is gone from the mirror and the snapshot in force is still there.
+  const written = JSON.parse(readFileSync(state.path, 'utf8'))
+  const texts = written.items.map(item => item.text ?? '')
+  assert.equal(
+    texts.some(text => text.includes('AGENTS v1')),
+    false
+  )
+  assert.equal(
+    texts.some(text => text.includes('AGENTS v2')),
+    true
+  )
+  const last = session.eventAt(session.seq - 1).data
+  const source = last.source ?? last.message.source
+  assert.equal(source.kind, 'freehand-collapse')
+})
