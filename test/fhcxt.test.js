@@ -414,7 +414,7 @@ test('a reminder block is refused as an endpoint, and refusals name the table si
   // A reminder line is re-injected every step, so folding one looks applied while the tokens stay put.
   // The refusal also has to carry the table's size: the retry cannot spend a survey round trip on
   // learning it, because that survey is itself two new blocks.
-  const withMeter = [
+  const withReminder = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'user', text: 'CURATE NOW over budget: x' },
     { seq: 3, role: 'assistant', text: 'done' }
@@ -425,12 +425,12 @@ test('a reminder block is refused as an endpoint, and refusals name the table si
     adopt: async () => ({ ok: true }),
     options: { maxItemChars: 0 }
   })
-  const exec = { agent: { session: sessionOf(withMeter) } }
+  const exec = { agent: { session: sessionOf(withReminder) } }
 
-  const onMeter = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
-  assert.equal(onMeter.ok, false)
-  assert.match(onMeter.rendered, /#2 is a reminder line/)
-  assert.match(onMeter.rendered, /3 blocks, 1 of them reminder lines/)
+  const onReminder = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
+  assert.equal(onReminder.ok, false)
+  assert.match(onReminder.rendered, /#2 is a reminder line/)
+  assert.match(onReminder.rendered, /3 blocks, 1 of them reminder lines/)
 
   const outside = await tool.execute({ action: 'apply', folds: [[1, 99, 'next: x']] }, exec)
   assert.match(outside.rendered, /3 blocks, 1 of them reminder lines/)
@@ -512,12 +512,12 @@ test('an executing call is allowed even when a reminder line follows it', () => 
 test('tailHint names the foldable span without a cache figure', () => {
   // The hint is the span only: a token figure beside it was one more number to reconcile with the
   // survey, and the model acts on the span. A reminder line is still not an endpoint.
-  const withMeter = [
+  const withReminder = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
   ]
-  assert.equal(tailHint(withMeter), 'hint:#1-#1')
+  assert.equal(tailHint(withReminder), 'hint:#1-#1')
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
