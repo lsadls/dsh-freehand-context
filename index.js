@@ -62,8 +62,8 @@ export const name = 'freehand-context'
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
-  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
-  "apply folds block runs into notes, committed immediately: the notice's `hint:` spans are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.",
+  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line, and the `hint:` fold spans as its last line.',
+  'apply folds block runs into notes, committed immediately: the `hint:` spans (notice or survey) are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 

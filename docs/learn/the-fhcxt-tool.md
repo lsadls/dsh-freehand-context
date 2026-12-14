@@ -1,7 +1,7 @@
 # The `fhcxt` tool
 
-The same edits, available to the model inside the step: `action="survey"` prints the block table and
-its size summary, `action="apply"` commits `folds` in one write. Refusals name what to fix and the
+The same edits, available to the model inside the step: `action="survey"` prints the block table, its size summary
+and the `hint:` fold spans, `action="apply"` commits `folds` in one write. Refusals name what to fix and the
 table's current size, so a retry does not need another survey. A fold is not incremental: it
 replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
 would carry belong to a table that no longer exists. The notice asks for one `apply` call carrying

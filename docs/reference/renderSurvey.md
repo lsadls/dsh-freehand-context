@@ -8,6 +8,11 @@ the `fixed=system … + tools …` split when `state.meter.breakdown` is set. Th
 ` user` (a real utterance, the R1 set a fold must go around) or ` empty` as its marker. A plugin note
 folds like any other block, which is why it is `note` and not `user`.
 
+The last line is the `hint:` field `tailHint` renders (`hint:#a-#b,#c-#d`, omitted when nothing is
+foldable), so the spans are on hand whenever the survey is read — including a compression the user asked
+for, which arrives with no notice. The table is contiguous above it, and the tool description names the
+field as the fold ranges.
+
 `preview` is the only variable cost of the table and it was ~80% of the output: a 52-block surface
 printed 50 characters per block, 3311 of its 3551 characters. Identity sits at the head of a block and
 the line already carries the role and the size, so the default is 24. There is no ranking line

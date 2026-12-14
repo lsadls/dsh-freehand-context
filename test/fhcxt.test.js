@@ -520,6 +520,21 @@ test('tailHint names the foldable span without a cache figure', () => {
   assert.equal(tailHint(withMeter), 'hint:#1-#1')
 })
 
+test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
+  // The notice carries the same field, but a compression the user asked for arrives with no notice.
+  const view = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'user', text: 'next task' },
+    { seq: 4, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c2')] },
+    { seq: 5, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
+  ]
+  const lines = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } }).split(
+    '\n'
+  )
+  assert.equal(lines[lines.length - 1], 'hint:#1-#1,#3-#3')
+})
+
 test('survey names the block count beside the item count', () => {
   // `items=` counts surface items with meter lines removed while block numbers include them, so the
   // two numbers differ; a model reading `items=` as the block count folds one block too far.
@@ -557,7 +572,7 @@ test('the folds schema carries the one-apply batching rule, not the description 
   // The notice already prints legal runs, so the description points at them instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
   assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
-  assert.match(tool.description, /`hint:` spans are the fold ranges/)
+  assert.match(tool.description, /`hint:` spans \(notice or survey\) are the fold ranges/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   assert.equal(tool.parameters.properties.folds.items.type, 'array')
   assert.equal(tool.parameters.properties.folds.items.maxItems, 3)

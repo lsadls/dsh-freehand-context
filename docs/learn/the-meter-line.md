@@ -20,8 +20,9 @@ use fhcxt to compress now | over budget: 171,859; aim: 21k | hint:#1-#207
 
 Three things deliberately do not appear: the foldable size, the biggest blocks, and the per-role
 split. All three are in the `fhcxt survey` table the persona makes the next step, so repeating them
-here paid on every curating step for a second copy of data one call away. `hint:` stays because the survey
-numbers blocks but does not say which span to fold.
+here paid on every curating step for a second copy of data one call away. `hint:` stays because it is the instruction: it names the action and the
+span in the same line, and a step that has to call `survey` first has already spent the call. The
+survey prints the same field, so a compression the user asked for has the spans too.
 
 No path: the tool reads the session it is called from, so naming the file would be a second way to
 say what the call already says.
