@@ -30,6 +30,9 @@ coverage/
 .env.*
 *.local
 
+# 本机 agent 指令（各人自己维护，不入库）
+AGENTS.md
+
 # 编辑器与系统
 .DS_Store
 Thumbs.db
