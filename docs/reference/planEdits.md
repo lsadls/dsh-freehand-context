@@ -2,7 +2,9 @@
 
 `planEdits({ view, document, knownSeqs, workspace }) → plan | { reject }`. Parses an edited mirror
 document into a plan, refusing as a whole: unknown or repeated `seq`, a backwards or pair-splitting
-span, an emptied user message, an added item that is not `user`, and in-place reordering.
+span, a span covering a user message, rewriting a user message in place, an added item that is not
+`user`, and in-place reordering. A user message omitted from the document is kept automatically with
+a note rather than dropped into a fold.
 
 `view` is the current surface, `document` the parsed file, and `knownSeqs` the id set of the mirror
 the model read. `workspace` is the base for the advisory body-path existence check and is required:

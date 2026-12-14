@@ -6,7 +6,9 @@ is advisory (`next:` required, `open:` optional, named paths preferably verbatim
 a missing piece folds anyway and comes back as `Notes:` on the same status, because re-sending a
 summary costs more than the heuristic is worth.
 
-Two shapes only: fold to the end, or fold from the earliest tool-bearing block and keep a short tail.
+A real user message is never part of a summary: it stays verbatim and in order, so a fold is split
+around it. Two shapes only: fold to the end, or fold from the earliest tool-bearing block and keep a
+short tail.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
 shallow fold comes back over the line next step and pays a second cache break.
 

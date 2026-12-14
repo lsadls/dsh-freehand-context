@@ -17,6 +17,7 @@ Every configuration field, the `fhcxt` tool's parameters, and every public expor
 - [`resolveContextPath`](resolveContextPath.md)
 - [`blockRanges`](blockRanges.md)
 - [`isMeterItem`](isMeterItem.md)
+- [`isUserUtterance`](isUserUtterance.md)
 - [`foldsToItems`](foldsToItems.md)
 - [`planEdits`](planEdits.md)
 - [`validateSummary`](validateSummary.md)

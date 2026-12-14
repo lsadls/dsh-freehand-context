@@ -35,14 +35,24 @@
 
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { createCuration, estimate, measure, record, scanUsage } from './lib/curation.js'
+import { createCuration, estimate, foldRanges, measure, record, scanUsage } from './lib/curation.js'
 import { createDelegate } from './lib/delegate.js'
 import { meterText } from './lib/meter.js'
 import { createMirror } from './lib/mirror.js'
 import { CURATE_PURPOSE, DEFAULTS, resolveOptions } from './lib/options.js'
 import { clipRecall, foldIndex, renderRecallItem } from './lib/recall.js'
 import { createState } from './lib/state.js'
-import { NOTICE_HEAD, blockRanges, buildItems, itemOf, pricedToken, resolveContextPath, short } from './lib/surface.js'
+import {
+  NOTICE_HEAD,
+  blockRanges,
+  buildItems,
+  grouped,
+  isUserUtterance,
+  itemOf,
+  pricedToken,
+  resolveContextPath,
+  short
+} from './lib/surface.js'
 import { foldsToItems } from './lib/prompt.js'
 import { renderSurvey } from './lib/survey.js'
 
@@ -53,8 +63,7 @@ export const name = 'freehand-context'
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
-  'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block; `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
-  'Send every fold in one `apply` call: the runs are validated and committed together, and a second call would resolve its block numbers against the table the first one already shortened.',
+  'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block, never a user message (kept verbatim and in order); `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 
@@ -80,16 +89,17 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         maxChars: { type: 'integer', description: 'recall: output cap in characters, 0 = uncapped' },
         folds: {
           type: 'array',
-          description: 'apply: every fold in one call; runs in order; inclusive, non-overlapping, no meter block',
+          description:
+            'apply: include every fold in one apply call; each entry is [fromBlock, toBlock, summary]; inclusive, non-overlapping, no meter block, no user message',
           items: {
-            type: 'object',
-            properties: {
-              from: { type: 'integer', description: 'first block' },
-              to: { type: 'integer', description: 'last block' },
-              summary: { type: 'string', description: 'open: / next: / conclusion' }
-            },
-            required: ['from', 'to', 'summary'],
-            additionalProperties: false
+            type: 'array',
+            prefixItems: [
+              { type: 'integer', description: 'first block' },
+              { type: 'integer', description: 'last block' },
+              { type: 'string', description: 'open: / next: / conclusion' }
+            ],
+            minItems: 3,
+            maxItems: 3
           }
         }
       },
@@ -229,14 +239,20 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         return {
           action: 'apply',
           ok: false,
-          rendered: `context edit not applied: the previous apply renumbered this table (it now has ${table}), so these block numbers point at other blocks; run fhcxt survey and send every fold in one apply call`
+          rendered: `context edit not applied: the previous apply renumbered this table (it now has ${table}), so these block numbers point at other blocks; run fhcxt survey before retrying`
         }
       }
       const folds = []
       for (const entry of args.folds ?? []) {
-        const from = entry.from
-        const to = entry.to
-        const summary = typeof entry.summary === 'string' ? entry.summary.trim() : ''
+        if (!Array.isArray(entry) || entry.length !== 3) {
+          return {
+            action: 'apply',
+            ok: false,
+            rendered: 'context edit not applied: every fold is [fromBlock, toBlock, summary]'
+          }
+        }
+        const [from, to] = entry
+        const summary = typeof entry[2] === 'string' ? entry[2].trim() : ''
         if (!Number.isInteger(from) || !Number.isInteger(to)) {
           return {
             action: 'apply',
@@ -271,6 +287,17 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         }
         const start = ranges[from - 1].start
         const end = ranges[to - 1].end
+        const userBlock = ranges.findIndex(
+          (range, index) =>
+            index + 1 >= from && index + 1 <= to && view.slice(range.start, range.end + 1).some(isUserUtterance)
+        )
+        if (userBlock >= 0) {
+          return {
+            action: 'apply',
+            ok: false,
+            rendered: `context edit not applied: fold #${from}-#${to} covers user message block #${userBlock + 1}; user messages are kept verbatim and in order (R1), so split the fold around it — the table now has ${table}`
+          }
+        }
         folds.push({ start, end, fromBlock: from, toBlock: to, from: view[start].seq, to: view[end].seq, summary })
       }
       // `foldsToItems` keys runs by their first surface index, so two runs that overlap silently drop the
@@ -282,7 +309,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
           return {
             action: 'apply',
             ok: false,
-            rendered: `context edit not applied: folds #${ordered[index - 1].fromBlock}-#${ordered[index - 1].toBlock} and #${ordered[index].fromBlock}-#${ordered[index].toBlock} overlap; send them as one span, or re-survey and send every fold in one call — the table now has ${table}`
+            rendered: `context edit not applied: folds #${ordered[index - 1].fromBlock}-#${ordered[index - 1].toBlock} and #${ordered[index].fromBlock}-#${ordered[index].toBlock} overlap; send them as one span, or re-survey and retry — the table now has ${table}`
           }
         }
       }

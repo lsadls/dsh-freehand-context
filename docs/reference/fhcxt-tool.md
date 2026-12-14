@@ -5,16 +5,18 @@ description opens by saying context compression is the model's own responsibilit
 what the notice is asking for, because that notice is the only thing pointing at it in a profile that
 ships no prompt.
 
-| Parameter  | Type                                  | Effect                                                                                                                                                              |
-| ---------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `action`   | `"survey"` \| `"apply"` \| `"recall"` | `survey` prints the block table and size summary; `apply` commits `folds`; `recall` reads the originals of a fold from the session log. Any other value is refused. |
-| `folds`    | array of `{from, to, summary}`        | Block numbers, both inclusive and integer, `from <= to`, no overlap between runs. A meter block cannot be an endpoint. `summary` must be non-empty.                 |
-| `fold`     | integer                               | `recall`: a fold's event seq, as the listing prints it. Answers with every original item of that fold, each headed `## seq N [role]`.                               |
-| `seq`      | integer                               | `recall`: one original item's full text. The seq must be in some fold's `sourceEventSeqs`, otherwise the call is refused with the fold listing.                     |
-| `maxChars` | integer                               | `recall`: output cap in characters; `0` is uncapped and overrides `recallMaxChars`. Output past the cap is cut with an explicit truncation marker.                  |
+| Parameter  | Type                                  | Effect                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`   | `"survey"` \| `"apply"` \| `"recall"` | `survey` prints the block table and size summary; `apply` commits `folds`; `recall` reads the originals of a fold from the session log. Any other value is refused.                                                                               |
+| `folds`    | array of `[from, to, summary]`        | Each entry is a three-element array: block numbers, both inclusive and integer, `from <= to`, no overlap between runs. Neither a meter block nor a user message can be covered. `summary` must be non-empty. Send every fold in one `apply` call. |
+| `fold`     | integer                               | `recall`: a fold's event seq, as the listing prints it. Answers with every original item of that fold, each headed `## seq N [role]`.                                                                                                             |
+| `seq`      | integer                               | `recall`: one original item's full text. The seq must be in some fold's `sourceEventSeqs`, otherwise the call is refused with the fold listing.                                                                                                   |
+| `maxChars` | integer                               | `recall`: output cap in characters; `0` is uncapped and overrides `recallMaxChars`. Output past the cap is cut with an explicit truncation marker.                                                                                                |
 
-`apply` takes the whole curation in one call: the runs are validated against one table and committed
-together. A committed fold renumbers every block below it, so a second `apply` for the same step would
+`apply` takes the whole curation in one call — the `folds` schema states this, so the meter line does
+not repeat it: the runs are validated against one table and committed together. A user message is
+kept verbatim and in order, so a fold covering one is refused and the fix is to split the span around
+it. A committed fold renumbers every block below it, so a second `apply` for the same step would
 resolve its numbers against a table its own first call shortened — and fold whatever moved up while
 the reply still said `applied:`. That second call is refused until a `survey` (or any call that prints
 the table) has been read; the refusal carries the table's current size.

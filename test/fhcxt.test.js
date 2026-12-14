@@ -26,6 +26,8 @@ import {
   resolveContextPath,
   createFhcxtTool,
   meterText,
+  parseCurationPlan,
+  curationPrompt,
   contextBreakdown,
   withPrices
 } from '../index.js'
@@ -77,6 +79,7 @@ const messageOf = item => {
   if (typeof item.text === 'string' && item.text.length > 0) content.push({ type: 'text', text: item.text })
   const message = { role: item.role, content }
   if (item.role === 'tool') message.source = { callId: item.callId }
+  if (item.sourceKind !== undefined) message.source = { ...(message.source ?? {}), kind: item.sourceKind }
   return message
 }
 
@@ -197,7 +200,7 @@ test('a kept {seq} entry with no text survives — the shape foldsToItems emits'
   assert.deepEqual(plan.ranges[0].seqs, [2, 3])
 })
 
-test('emptying a user message is refused (R1)', () => {
+test('rewriting or emptying a user message is refused (R1)', () => {
   const items = surface.map(item => ({ ...item }))
   items[0] = { seq: 1, text: '' }
   const plan = planEdits({
@@ -207,6 +210,99 @@ test('emptying a user message is refused (R1)', () => {
     workspace: repoRoot
   })
   assert.match(plan.reject, /item 1 is a user message/)
+  const changed = planEdits({
+    view: surface,
+    document: { items: [{ seq: 1, text: 'changed the order' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
+  assert.match(changed.reject, /kept verbatim and in order/)
+})
+
+test('a replaces span covering a user message is refused, and omitted user messages are kept', () => {
+  const spanning = planEdits({
+    view: surface,
+    document: { items: [{ replaces: [1, 2], text: 'next: x' }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
+  assert.match(spanning.reject, /covers user message item 1/)
+  assert.match(spanning.reject, /Split the span around it/)
+
+  const dropped = planEdits({
+    view: surface,
+    document: { items: [{ seq: 2 }, { seq: 3 }, { seq: 5 }] },
+    knownSeqs: known,
+    workspace: repoRoot
+  })
+  assert.equal(dropped.reject, undefined)
+  assert.ok(dropped.notes.some(note => note.includes('item 1 is a user message')))
+  assert.ok(dropped.notes.some(note => note.includes('item 4 is a user message')))
+  assert.equal(
+    dropped.ranges.some(range => range.seqs.includes(1) || range.seqs.includes(4)),
+    false
+  )
+})
+
+test('plugin summaries are editable history, while missing sourceKind means a real user message', () => {
+  const summaryView = [
+    { seq: 1, role: 'user', text: 'next: x', sourceKind: 'freehand-prune' },
+    { seq: 2, role: 'user', text: 'real', sourceKind: 'user' }
+  ]
+  const summary = planEdits({
+    view: summaryView,
+    document: { items: [{ replaces: [1, 1], text: 'next: y' }, { seq: 2 }] },
+    knownSeqs: new Set([1, 2]),
+    workspace: repoRoot
+  })
+  assert.equal(summary.reject, undefined)
+  const real = planEdits({
+    view: summaryView,
+    document: { items: [{ seq: 1 }, { replaces: [2, 2], text: 'next: y' }] },
+    knownSeqs: new Set([1, 2]),
+    workspace: repoRoot
+  })
+  assert.match(real.reject, /covers user message item 2/)
+
+  const built = buildItems(
+    sessionOf([
+      { seq: 1, role: 'user', text: 'go', sourceKind: 'user' },
+      { seq: 2, role: 'user', text: 'next: summary', sourceKind: 'freehand-prune' }
+    ]),
+    0
+  )
+  assert.equal(built[0].sourceKind, 'user')
+  assert.equal(built[1].sourceKind, 'freehand-prune')
+})
+
+test('a delegated plan that folds a user block is refused and the prompt states the keep rule', () => {
+  const ranges = blockRanges(surface)
+  const crossing = parseCurationPlan(
+    JSON.stringify({ folds: [{ from: 1, to: 2, summary: 'next: x' }] }),
+    surface,
+    ranges
+  )
+  assert.match(crossing.reject, /covers user message item 1/)
+  assert.match(crossing.reject, /Split the fold around that block/)
+  const valid = parseCurationPlan(JSON.stringify({ folds: [{ from: 2, to: 2, summary: 'next: x' }] }), surface, ranges)
+  assert.equal(valid.reject, undefined)
+  assert.equal(valid.folds.length, 1)
+  const prompt = curationPrompt(surface, {}, ranges)
+  assert.match(prompt, /every user message stays verbatim and in order/)
+  assert.match(prompt, /never include a user block in a fold range/)
+})
+
+test('the tool apply refuses a fold that covers a user block', async () => {
+  const tool = createFhcxtTool({
+    stateFor: () => ({ status: '' }),
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(surface) } }
+  const result = await tool.execute({ action: 'apply', folds: [[1, 2, 'next: x']] }, exec)
+  assert.equal(result.ok, false)
+  assert.match(result.rendered, /covers user message block #1/)
+  assert.match(result.rendered, /verbatim and in order/)
 })
 
 test('an unknown or repeated seq is refused', () => {
@@ -336,18 +432,21 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
   const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
   const exec = { agent: { session: sessionOf(items) } }
 
-  const notInteger = await tool.execute({ action: 'apply', folds: [{ from: 1.5, to: 2, summary: 'x' }] }, exec)
+  const notInteger = await tool.execute({ action: 'apply', folds: [[1.5, 2, 'x']] }, exec)
   assert.equal(notInteger.ok, false)
   assert.match(notInteger.rendered, /need integer block numbers/)
 
-  const outOfRange = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 99, summary: 'x' }] }, exec)
+  const outOfRange = await tool.execute({ action: 'apply', folds: [[1, 99, 'x']] }, exec)
   assert.match(outOfRange.rendered, /outside the block table/)
 
-  const emptySummary = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 2, summary: '   ' }] }, exec)
+  const emptySummary = await tool.execute({ action: 'apply', folds: [[2, 2, '   ']] }, exec)
   assert.match(emptySummary.rendered, /empty summary/)
 
   const noFolds = await tool.execute({ action: 'apply' }, exec)
   assert.match(noFolds.rendered, /folds is empty/)
+
+  const wrongShape = await tool.execute({ action: 'apply', folds: [{ from: 2, to: 2, summary: 'x' }] }, exec)
+  assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
 })
 
 test('a meter block is refused as an endpoint, and refusals name the table size', async () => {
@@ -367,12 +466,12 @@ test('a meter block is refused as an endpoint, and refusals name the table size'
   })
   const exec = { agent: { session: sessionOf(withMeter) } }
 
-  const onMeter = await tool.execute({ action: 'apply', folds: [{ from: 2, to: 2, summary: 'next: x' }] }, exec)
+  const onMeter = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
   assert.equal(onMeter.ok, false)
   assert.match(onMeter.rendered, /#2 is a meter line/)
   assert.match(onMeter.rendered, /3 blocks, 1 of them meter lines/)
 
-  const outside = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 99, summary: 'next: x' }] }, exec)
+  const outside = await tool.execute({ action: 'apply', folds: [[1, 99, 'next: x']] }, exec)
   assert.match(outside.rendered, /3 blocks, 1 of them meter lines/)
 })
 
@@ -389,7 +488,7 @@ test('a call still executing does not block a plan that keeps it', () => {
 
   const kept = planEdits({
     view: executing,
-    document: { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }] },
+    document: { items: [{ seq: 1 }, { replaces: [2, 2], text: 'next: x' }, { seq: 3 }] },
     knownSeqs: knownExecuting,
     workspace: repoRoot
   })
@@ -398,7 +497,7 @@ test('a call still executing does not block a plan that keeps it', () => {
 
   const covering = planEdits({
     view: executing,
-    document: { items: [{ replaces: [1, 3], text: 'next: x' }] },
+    document: { items: [{ seq: 1 }, { replaces: [2, 3], text: 'next: x' }] },
     knownSeqs: knownExecuting,
     workspace: repoRoot
   })
@@ -414,14 +513,17 @@ test('overlapping folds are refused instead of silently dropping the later run',
     adopt: async () => ({ ok: true }),
     options: { maxItemChars: 0 }
   })
-  const exec = { agent: { session: sessionOf(surface) } }
+  const overlapSurface = surface.map(item =>
+    item.role === 'user' ? { ...item, text: `next: ${item.text}`, sourceKind: 'freehand-prune' } : item
+  )
+  const exec = { agent: { session: sessionOf(overlapSurface) } }
 
   const overlap = await tool.execute(
     {
       action: 'apply',
       folds: [
-        { from: 1, to: 3, summary: 'next: a' },
-        { from: 2, to: 4, summary: 'next: b' }
+        [1, 3, 'next: a'],
+        [2, 4, 'next: b']
       ]
     },
     exec
@@ -434,14 +536,15 @@ test('an executing call is allowed even when a meter line follows it', () => {
   // The newest assistant item is not always the last item: a meter line can be appended after the call
   // the current turn is running. Keying the exemption on the literal last item refused those folds.
   const view = [
-    { seq: 1, role: 'user', text: 'go' },
-    { seq: 2, role: 'assistant', text: '', toolCalls: [call('now')] },
-    { seq: 3, role: 'user', text: 'CURATE status: idle' }
+    { seq: 1, role: 'assistant', text: 'a', toolCalls: [call('old')] },
+    { seq: 2, role: 'tool', callId: 'old', text: 'r' },
+    { seq: 3, role: 'assistant', text: '', toolCalls: [call('now')] },
+    { seq: 4, role: 'user', text: 'CURATE status: idle' }
   ]
   const plan = planEdits({
     view: view,
-    document: { items: [{ replaces: [1, 1], text: 'next: x' }, { seq: 2 }, { seq: 3 }] },
-    knownSeqs: new Set([1, 2, 3]),
+    document: { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }, { seq: 4 }] },
+    knownSeqs: new Set([1, 2, 3, 4]),
     workspace: repoRoot
   })
   assert.equal(plan.reject, undefined)
@@ -468,13 +571,19 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
-test('the description and the notice ask for one apply call, not one per fold', async () => {
-  // A model that folds one run per call spends a whole step per fold, and each step re-sends the
-  // surface the previous fold just shortened. The notice is the only entry point a prompt-less profile
-  // has, so it names the batching; the tool's description carries the contract behind it.
+test('the folds schema carries the one-apply batching rule, not the description or the notice', async () => {
+  // The notice line is short and the tool's own schema carries the arguments. Batching lives in the
+  // folds parameter description, where a caller already reads the shape, not in the per-step notice.
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
-  assert.match(tool.description, /every fold in one `apply` call/)
-  assert.match(tool.parameters.properties.folds.description, /every fold in one call/)
+  assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
+  assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
+  assert.match(tool.parameters.properties.folds.description, /no user message/)
+  assert.equal(tool.parameters.properties.folds.items.type, 'array')
+  assert.equal(tool.parameters.properties.folds.items.maxItems, 3)
+  const state = freshState({ tokens: 120000, view: surface })
+  const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  const notice = meterText({ state, options })
+  assert.doesNotMatch(notice, /send every fold in one apply call/)
 })
 
 test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
@@ -489,19 +598,20 @@ test('a second apply without a survey in between is refused instead of folding t
   const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
   const exec = { agent: { session: sessionOf(surface) } }
 
-  const first = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 2, summary: 'next: x' }] }, exec)
+  const first = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
   assert.equal(first.ok, true)
 
-  const second = await tool.execute({ action: 'apply', folds: [{ from: 3, to: 3, summary: 'next: y' }] }, exec)
+  const second = await tool.execute({ action: 'apply', folds: [[3, 3, 'next: y']] }, exec)
   assert.equal(second.ok, false)
   assert.match(second.rendered, /the previous apply renumbered this table/)
   assert.match(second.rendered, /4 blocks/)
-  assert.match(second.rendered, /send every fold in one apply call/)
+  assert.doesNotMatch(second.rendered, /send every fold in one apply call/)
+  assert.match(second.rendered, /run fhcxt survey before retrying/)
   assert.equal(adopted.length, 1, 'the refused call must not reach adopt')
 
   // Reading the table is what makes the numbers meaningful again.
   await tool.execute({ action: 'survey' }, exec)
-  const third = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 1, summary: 'next: z' }] }, exec)
+  const third = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: z']] }, exec)
   assert.equal(third.ok, true)
   assert.equal(adopted.length, 2)
 })
@@ -517,7 +627,7 @@ test('an unknown action is refused instead of falling through to apply', async (
   const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
   const exec = { agent: { session: sessionOf(surface) } }
 
-  const bogus = await tool.execute({ action: 'bogus', folds: [{ from: 1, to: 1, summary: 'next: x' }] }, exec)
+  const bogus = await tool.execute({ action: 'bogus', folds: [[1, 1, 'next: x']] }, exec)
   assert.equal(bogus.ok, false)
   assert.match(bogus.rendered, /unknown action "bogus"/)
   assert.equal(adopted.length, 0)
@@ -531,7 +641,7 @@ test('survey ignores folds and says so', async () => {
     options: { maxItemChars: 0 }
   })
   const exec = { agent: { session: sessionOf(surface) } }
-  const out = await tool.execute({ action: 'survey', folds: [{ from: 1, to: 1, summary: 'next: x' }] }, exec)
+  const out = await tool.execute({ action: 'survey', folds: [[1, 1, 'next: x']] }, exec)
   assert.match(out.rendered, /survey is read-only/)
   const quiet = await tool.execute({ action: 'survey' }, exec)
   assert.doesNotMatch(quiet.rendered, /read-only/)
@@ -550,10 +660,7 @@ test('the reminder names the tool and the span it asks for', () => {
   const first = meterText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(
-    first,
-    'use fhcxt to compress now | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2'
-  )
+  assert.equal(first, 'use fhcxt to compress now | over budget: 120,000; aim: 500 | hint:#2-#2')
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
@@ -777,18 +884,18 @@ test('itemTokens counts the arguments of a tool call, not only its text', () => 
   assert.ok(itemTokens(callHeavy) >= 1000, `arguments must be priced, got ${itemTokens(callHeavy)}`)
 })
 
-test('tailHint names the whole span, because every concluded block belongs in a summary', () => {
+test('tailHint lists foldable runs between protected user messages', () => {
   // A suffix fold keeps the oldest blocks in the request and re-sends them every step, so a start
-  // derived from the aim only buys one more meter line. The hint names #1 down.
+  // derived from the aim only buys one more meter line; a user message is never foldable, so it splits
+  // the hint instead of being named as part of a range.
   const view = [
     { seq: 1, role: 'user', text: 'a'.repeat(4000) },
     { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
     { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(4000) },
-    { seq: 4, role: 'user', text: 'c'.repeat(4000) }
+    { seq: 4, role: 'user', text: 'c'.repeat(4000) },
+    { seq: 5, role: 'assistant', text: 'done' }
   ]
-  assert.equal(tailHint(view), 'hint:#1-#3')
-  // A suffix fold that reaches the aim is still a block left unfolded above it.
-  assert.doesNotMatch(tailHint(view), /hint:#3-#3/)
+  assert.equal(tailHint(view), 'hint:#2-#2,#4-#4')
 })
 
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
