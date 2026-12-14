@@ -1,5 +1,5 @@
 /**
- * Freehand context: the conversation as a file the model can edit, plus a notice line on the steps
+ * Freehand context: the conversation as a file the model can edit, plus a reminder line on the steps
  * that must curate or that report a status.
  *
  * This is the DeepSeek Harness port of Microsoft Research's Freehand harness (arXiv:2612.02442).
@@ -15,7 +15,7 @@
  * visible in the UI, and priced by the host's `tokenMeter`, so the model sees its own context shrink in the
  * very next step.
  *
- * On a step that must curate or that reports a status, one user-role notice line is appended:
+ * On a step that must curate or that reports a status, one user-role reminder line is appended:
  * the trigger, the aim, the fold shape, or the edit status. It is a normal message, so the model may
  * keep it, shorten it, or prune it like anything else in its context; a silent step appends nothing.
  *
@@ -43,7 +43,7 @@ import { CURATE_PURPOSE, DEFAULTS, resolveOptions } from './lib/options.js'
 import { clipRecall, foldIndex, renderRecallItem } from './lib/recall.js'
 import { createState } from './lib/state.js'
 import {
-  NOTICE_HEAD,
+  REMINDER_HEAD,
   blockRanges,
   buildItems,
   grouped,
@@ -61,9 +61,9 @@ export const name = 'freehand-context'
 
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
-  'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
+  'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` reminder line: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, and the `hint:` fold spans as its last line.',
-  'apply folds block runs into notes, committed immediately: the `hint:` spans (notice or survey) are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
+  'apply folds block runs into notes, committed immediately: the `hint:` spans (reminder line or survey) are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 
@@ -559,9 +559,9 @@ export function apply(ctx, config = {}) {
         )
       }
       // The reminder asked for curation: do it here instead of asking the model to edit the file. The
-      // request this step is about to send still carries the pre-edit surface, so the notice reports
+      // request this step is about to send still carries the pre-edit surface, so the reminder line reports
       // what happened rather than pretending the step already saw the shorter context.
-      if (options.curateDelegation === true && text !== null && text.startsWith(NOTICE_HEAD)) {
+      if (options.curateDelegation === true && text !== null && text.startsWith(REMINDER_HEAD)) {
         const delegated = await curate(session, state)
         debug(
           delegated.rejected !== undefined
@@ -573,7 +573,7 @@ export function apply(ctx, config = {}) {
           state.status.set(`curate delegation did not apply: ${delegated.rejected}`)
         } else {
           record(state, measure(session, state))
-          // What the status line cannot carry: the plan was accepted, so the notice reads
+          // What the status line cannot carry: the plan was accepted, so the reminder line reads
           // `delegated: folded in the background, the rest is yours` either way — but whether the fold
           // left the surface under the thresholds decides if the model still has to fold, and is the
           // number a threshold tune is judged by.
@@ -585,13 +585,13 @@ export function apply(ctx, config = {}) {
         text = reminderText({ state, options, reuse: true })
       }
       state.status.endStep()
-      // Silence is the common case: only a step that must curate, or a status, produces a notice.
+      // Silence is the common case: only a step that must curate, or a status, produces a reminder line.
       if (text === null) return decision
       const message = {
         id: randomUUID(),
         role: 'user',
         content: [{ type: 'text', text }],
-        source: { kind: 'fhcxt-reminder', form: 'notice', summary: `fhcxt compress, turn ${turn} step ${step}` }
+        source: { kind: 'fhcxt-reminder', form: 'reminder', summary: `fhcxt compress, turn ${turn} step ${step}` }
       }
       // Step 1 of a turn: the message being answered is not on the surface yet, so the reminder rides with
       // the admitted messages and lands after it. Later steps: the tool results are already committed,

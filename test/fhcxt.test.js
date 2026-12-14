@@ -160,9 +160,9 @@ test('blockRanges flags a reminder line but not ordinary user text', () => {
   ])
 })
 
-test('the notice head is a reminder line, so it is never counted as evidence', () => {
-  // The notice is an instruction, not a bare tool name; a regex anchored on a colon missed every
-  // notice line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
+test('the reminder line head is a reminder line, so it is never counted as evidence', () => {
+  // The reminder line is an instruction, not a bare tool name; a regex anchored on a colon missed every
+  // reminder line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
   // stays recognised for old surfaces.
   assert.equal(
     isReminderItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
@@ -521,7 +521,7 @@ test('tailHint names the foldable span without a cache figure', () => {
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
-  // The notice carries the same field, but a compression the user asked for arrives with no notice.
+  // The reminder line carries the same field, but a compression the user asked for arrives with no reminder line.
   const view = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
@@ -563,23 +563,23 @@ test('survey marks real user messages, plugin notes, reminder and empty blocks i
   assert.doesNotMatch(text, /, drop\)/)
 })
 
-test('the folds schema carries the one-apply batching rule, not the description or the notice', async () => {
-  // The notice line is short and the tool's own schema carries the arguments. Batching lives in the
-  // folds parameter description, where a caller already reads the shape, not in the per-step notice.
+test('the folds schema carries the one-apply batching rule, not the description or the reminder line', async () => {
+  // The reminder line is short and the tool's own schema carries the arguments. Batching lives in the
+  // folds parameter description, where a caller already reads the shape, not in the per-step reminder line.
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
   assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
-  // The notice already prints legal runs, so the description points at them instead of asking for a
+  // The reminder line already prints legal runs, so the description points at them instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
   assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
-  assert.match(tool.description, /`hint:` spans \(notice or survey\) are the fold ranges/)
+  assert.match(tool.description, /`hint:` spans \(reminder line or survey\) are the fold ranges/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   assert.equal(tool.parameters.properties.folds.items.type, 'array')
   assert.equal(tool.parameters.properties.folds.items.maxItems, 3)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const notice = reminderText({ state, options })
-  assert.doesNotMatch(notice, /send every fold in one apply call/)
+  const line = reminderText({ state, options })
+  assert.doesNotMatch(line, /send every fold in one apply call/)
 })
 
 test('a stale refusal names how far each folded span moved the numbering', async () => {
@@ -684,7 +684,7 @@ test('the reminder names the tool and the span it asks for', () => {
     })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = reminderText({ state: state(), options })
-  // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
+  // A user turn that names the tool: the arguments live in the tool's own schema, so the reminder line does
   // not repeat them, and it carries no path the tool can find by itself.
   assert.equal(first, 'use fhcxt to compress now | over budget: 120,000; aim: 500 | hint:#2-#2')
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
@@ -695,9 +695,9 @@ test('the reminder names the tool and the span it asks for', () => {
   assert.match(again, /^use fhcxt to compress now \|/)
 })
 
-test('a recorded measurement is a number, and the notice fires from it', () => {
+test('a recorded measurement is a number, and the reminder line fires from it', () => {
   // `record` stores the number, not the measurement object. Reading `.contextTokens` off it produced
-  // `NaN`, which silenced every trigger and left the notice out of every step after the split.
+  // `NaN`, which silenced every trigger and left the reminder line out of every step after the split.
   const state = freshState({ view: [{ seq: 1, role: 'user', text: 'hello' }] })
   record(state, { contextTokens: 120000 })
   assert.equal(state.reminder.tokens, 120000)
@@ -710,7 +710,7 @@ test('a recorded measurement is a number, and the notice fires from it', () => {
 
 test('a refusal the model has already read is announced once, not every step', () => {
   // A model that keeps resending the same bad edit re-runs `adopt` every step; a status line that
-  // never changes is read as housekeeping and costs a notice per step, so the second identical
+  // never changes is read as housekeeping and costs a reminder line per step, so the second identical
   // refusal stays silent. A different refusal, or any status after a real edit, shows again.
   const state = () => freshState({ tokens: 100, view: [{ seq: 1, role: 'user', text: 'hello' }] })
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
