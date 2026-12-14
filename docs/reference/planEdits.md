@@ -11,7 +11,7 @@ the model read. `workspace` is the base for the advisory body-path existence che
 the caller passes the session workspace, so no call silently validates against `process.cwd()`.
 
 A successful plan is `{ edits, ranges, adds, notes }`. `notes` carries advisory summary problems
-(a missing `next:`, a command not in the span, a body path neither in the span nor on disk) that the
+(a missing `Next:`, a body path neither in the span nor on disk) that the
 caller reports on an applied fold rather than turning into a refusal.
 
 A `{seq}` entry that merely keeps an item outside `knownSeqs` is a no-op and is accepted — the id

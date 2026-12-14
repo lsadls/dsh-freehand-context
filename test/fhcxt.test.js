@@ -36,7 +36,7 @@ import { createState } from '../lib/state.js'
 import { createCuration, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
 
-// The summary check resolves `open:` and body paths against a workspace, so the tests pin it to the
+// The summary check resolves body paths against a workspace, so the tests pin it to the
 // repository root instead of the runner's cwd: a bare file name is checked for existence there, and
 // the test must not pass or fail on where `node --test` was invoked from.
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
@@ -406,17 +406,16 @@ test('a dropped tool result is shortened to [pruned], a dropped call-carrying re
   assert.ok(plan.notes.some(note => note.includes('item 2 carries tool calls')))
 })
 
-test('validateSummary reports rather than blocks, and checks commands that are given', () => {
-  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['summary needs a `next:` line (R3): future work'])
+test('validateSummary requires only a Next line and checks body paths', () => {
+  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['summary needs a `Next:` line (R3): future work'])
+  assert.deepEqual(validateSummary('Next: y', 'body', repoRoot), [])
   assert.deepEqual(validateSummary('next: y', 'body', repoRoot), [])
-  // `open:` is a pointer, not a claim about the disk: a path that does not exist is left alone.
-  assert.deepEqual(validateSummary('next: y\nopen: nowhere/at/all.js', 'body', repoRoot), [])
   assert.match(
-    validateSummary('next: y\nsee nowhere-else.js', 'body', repoRoot)[0],
+    validateSummary('Next: y\nsee nowhere-else.js', 'body', repoRoot)[0],
     /neither in the folded text nor on disk/
   )
   // A path that is on disk and absent from the span is not invented, so it is not reported.
-  assert.deepEqual(validateSummary('next: y\nsee CHANGELOG.md', 'body', repoRoot), [])
+  assert.deepEqual(validateSummary('Next: y\nsee CHANGELOG.md', 'body', repoRoot), [])
 })
 
 test('approxTokens keeps ASCII at ~4 chars per token and CJK at ~1', () => {

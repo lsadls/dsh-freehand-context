@@ -63,7 +63,7 @@ export const name = 'freehand-context'
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
-  'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block, never a user message (kept verbatim and in order); `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
+  'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block, never a user message (kept verbatim and in order); `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 
@@ -96,7 +96,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
             prefixItems: [
               { type: 'integer', description: 'first block' },
               { type: 'integer', description: 'last block' },
-              { type: 'string', description: 'open: / next: / conclusion' }
+              { type: 'string', description: 'Next: / conclusion' }
             ],
             minItems: 3,
             maxItems: 3
