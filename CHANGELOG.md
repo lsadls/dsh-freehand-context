@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- `survey`'s trailing lines no longer merge two different kinds of user-role item. `user:` now lists
+  only items `isUserUtterance` accepts (the R1 set a fold must go around), and a new `note:` line lists
+  the plugin's own fold notes and prunes, which are editable history. A block that is one such note is
+  marked ` note` in the table, and a block with no text is marked ` empty`; the meter count reads
+  `not foldable` instead of `drop`. A merged `user:` line made a fold note look like a message the
+  model may not touch, which is the opposite of what R1 says.
+- A stale `apply` refuses with the shift, not just the table size: the refusal now carries
+  `#a-#b moved up by b-a` for every span the last commit shortened (`state.foldedTable` keeps the spans
+  and the table size instead of a boolean). The retry was already told the new size but not which
+  numbers moved, so it still had to spend a survey — two more blocks — to learn them.
+- `validateSummary`'s missing-line note drops its duplicated prefix: `Notes:` now reads
+  `summary: no \`Next:\` line (R3): future work`instead of`summary: summary needs a …`.
+- The `recall` truncation marker names both arguments: `{seq}` for one item and `{fold}` for a whole
+  fold. Listing folds prints `fold N: seqs A-B`, which made `{seq}` alone the wrong hint for a caller
+  that wanted the whole fold.
+
 - A fold summary is now `Next: <remaining work>` followed by the conclusion, with paths and commands inline. The old three-part shape (`open:` / `next:` / conclusion) is gone: `open:` was optional, ambiguous about whether it meant files or open questions, and forced a second parser. `validateSummary` checks only that a `Next:` line exists (case-insensitive) and that body paths are in the folded text or on disk; commands no longer have a separate field. The delegated prompt and the `summary` schema description ask for the two-part shape.
 - `fhcxt`'s `folds` schema is a three-element tuple `[fromBlock, toBlock, summary]` instead of an object with `from`/`to`/`summary` keys. The tool does the same work with less schema to read, and every fold in one `apply` call stays a single rule in the parameter description. Delegated-plan JSON is unchanged: `parseCurationPlan` still consumes the object shape the auxiliary prompt requests.
 - `docs/agents/` records the per-repo configuration the engineering skills assume: GitHub issues in `lsadls/dsh-freehand-context` as the tracker (external PRs are not a triage surface), the five canonical triage labels with their default strings — `needs-triage`, `needs-info`, `ready-for-agent` and `ready-for-human` were created on the repo, `wontfix` already existed — and a single-context domain layout whose `GLOSSARY.md` and `docs/adr/` are created lazily. The untracked `AGENTS.md` gains the `## Agent skills` block that points at them.

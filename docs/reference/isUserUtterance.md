@@ -5,7 +5,8 @@
 `fhcxt-reminder`). A missing `sourceKind` counts as a real message, because legacy events and
 hand-built surfaces predate the field.
 
-The plan validator, the delegated plan parser and the tool's `apply` entry all use this predicate:
+`renderSurvey` uses it to keep the `user:` line apart from the plugin's own `note:` history, and the
+plan validator, the delegated plan parser and the tool's `apply` entry all use it:
 a user utterance is kept verbatim and in order, so it is neither rewritten in place nor covered by a
 fold span. Plugin summaries remain editable history.
 

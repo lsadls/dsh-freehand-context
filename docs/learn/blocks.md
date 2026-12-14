@@ -2,7 +2,9 @@
 
 Curation reasons in **blocks**, not items: an assistant tool call plus every result answering it is
 one block, because a span may not separate them. Meter lines are blocks too, but never fold
-candidates — they are re-injected every step, so folding one saves nothing. `fhcxt` numbers blocks in
+candidates — they are re-injected every step, so folding one saves nothing. A plugin note is a block
+as well and folds like any other: the table marks it ` note` and lists it on `note:`, never on
+`user:`, because `user:` is the R1 set a fold has to go around. `fhcxt` numbers blocks in
 table order; the delegated prompt and the survey table use the same numbers, so a plan that reads
 correctly folds the intended span.
 

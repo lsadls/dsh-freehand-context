@@ -218,7 +218,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
           Array.isArray(args.folds) && args.folds.length > 0 ? '\nNote: survey is read-only; folds are ignored.' : ''
         // The table printed here is the one the next `apply` may resolve against: reading it is what
         // clears the staleness a fold left behind.
-        state.foldedTable = false
+        state.foldedTable = null
         return { action: 'survey', rendered: renderSurvey({ session, state, options }) + note }
       }
 
@@ -235,11 +235,18 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       // `foldsToItems` would fold whatever now sits at those numbers while the reply still said
       // `applied:` — the evidence the model meant to keep, silently gone. Refuse until it re-reads the
       // table, and say what the batching would have cost instead.
-      if (state.foldedTable === true) {
+      const shifted = state.foldedTable?.spans
+      if (Array.isArray(shifted)) {
+        // A one-block fold moves nothing, so only the spans that shortened the table are worth naming.
+        const shifts = shifted
+          .filter(([from, to]) => to > from)
+          .map(([from, to]) => `#${from}-#${to} moved up by ${to - from}`)
+          .join(', ')
+        const moved = shifts.length === 0 ? '' : `; ${shifts}`
         return {
           action: 'apply',
           ok: false,
-          rendered: `context edit not applied: the previous apply renumbered this table (it now has ${table}), so these block numbers point at other blocks; run fhcxt survey before retrying`
+          rendered: `context edit not applied: the previous apply renumbered this table (it now has ${table}), so these block numbers point at other blocks${moved} — run fhcxt survey before retrying`
         }
       }
       const folds = []
@@ -323,7 +330,12 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       const items = foldsToItems(view, folds)
       const result = await adopt(session, state, JSON.stringify({ items }), 'tool', folds)
       // Only a committed fold renumbers the table; a refusal left the surface as the numbers describe it.
-      if (result.ok === true) state.foldedTable = true
+      if (result.ok === true) {
+        state.foldedTable = {
+          blocks: ranges.length,
+          spans: folds.map(({ fromBlock, toBlock }) => [fromBlock, toBlock])
+        }
+      }
       return { action: 'apply', ok: result.ok === true, rendered: state.status.text ?? '' }
     }
   }

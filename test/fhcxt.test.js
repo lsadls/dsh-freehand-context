@@ -407,7 +407,7 @@ test('a dropped tool result is shortened to [pruned], a dropped call-carrying re
 })
 
 test('validateSummary requires only a Next line and checks body paths', () => {
-  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['summary needs a `Next:` line (R3): future work'])
+  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['no `Next:` line (R3): future work'])
   assert.deepEqual(validateSummary('Next: y', 'body', repoRoot), [])
   assert.deepEqual(validateSummary('next: y', 'body', repoRoot), [])
   assert.match(
@@ -570,6 +570,26 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
+test('survey separates real user messages from plugin notes and marks note and empty blocks', () => {
+  // A fold note is user-role but editable history: `isUserUtterance` excludes it for R1, so the table
+  // has to list it apart from `user:` or the model reads its own note as untouchable evidence.
+  const view = [
+    { seq: 1, role: 'user', text: 'task' },
+    { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
+    { seq: 3, role: 'assistant', text: '' },
+    { seq: 4, role: 'user', text: 'Use fhcxt | over budget: 1' }
+  ]
+  const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
+  const lines = text.split('\n')
+  assert.ok(lines.includes('user: 1:1'), text)
+  assert.ok(lines.includes('note: 2:5'), text)
+  assert.match(text, /^#2 2 \S+ note Next: x/m)
+  assert.match(text, /^#3 3 0 empty$/m)
+  assert.match(text, /^#4 4 \S+ meter Use fhcxt/m)
+  assert.match(text, /not foldable/)
+  assert.doesNotMatch(text, /, drop\)/)
+})
+
 test('the folds schema carries the one-apply batching rule, not the description or the notice', async () => {
   // The notice line is short and the tool's own schema carries the arguments. Batching lives in the
   // folds parameter description, where a caller already reads the shape, not in the per-step notice.
@@ -583,6 +603,36 @@ test('the folds schema carries the one-apply batching rule, not the description 
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const notice = meterText({ state, options })
   assert.doesNotMatch(notice, /send every fold in one apply call/)
+})
+
+test('a stale refusal names how far each folded span moved the numbering', async () => {
+  // The retry cannot spend a survey round trip on learning the new numbers, so the refusal carries the
+  // shift: a span keeps its first number and everything below moves up by (to - from).
+  const strip = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a' },
+    { seq: 3, role: 'assistant', text: 'b' },
+    { seq: 4, role: 'assistant', text: 'c' },
+    { seq: 5, role: 'user', text: 'later' }
+  ]
+  const state = freshState({ view: strip })
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(strip) } }
+
+  const first = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
+  assert.equal(first.ok, true)
+  assert.deepEqual(state.foldedTable, { blocks: 5, spans: [[2, 4]] })
+
+  const second = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: y']] }, exec)
+  assert.equal(second.ok, false)
+  assert.match(second.rendered, /#2-#4 moved up by 2/)
+
+  await tool.execute({ action: 'survey' }, exec)
+  assert.equal(state.foldedTable, null)
 })
 
 test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
@@ -776,6 +826,7 @@ test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped',
   const exec = { agent: { session } }
   const clipped = await tool.execute({ action: 'recall', fold: 3 }, exec)
   assert.match(clipped.rendered, /\[recall truncated: \d+ more characters/)
+  assert.match(clipped.rendered, /\{fold\} for a whole fold/)
   const uncapped = await tool.execute({ action: 'recall', fold: 3, maxChars: 0 }, exec)
   assert.doesNotMatch(uncapped.rendered, /recall truncated/)
   assert.match(uncapped.rendered, /x{500}/)
