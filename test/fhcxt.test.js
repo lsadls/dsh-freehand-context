@@ -574,7 +574,6 @@ test('the folds schema carries the one-apply batching rule, not the description 
   assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
   assert.match(tool.description, /`hint:` spans \(reminder line or survey\) are the fold ranges/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
-  assert.equal(tool.parameters.properties.folds.items.type, 'array')
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const line = reminderText({ state, options })

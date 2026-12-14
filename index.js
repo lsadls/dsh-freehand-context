@@ -63,7 +63,7 @@ export const name = 'freehand-context'
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` reminder line: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, and the `hint:` fold spans as its last line.',
-  'apply folds block runs into notes, committed immediately: the `hint:` spans (reminder line or survey) are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
+  'apply folds block runs into notes, committed immediately: the `hint:` spans (reminder line or survey) are the fold ranges. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
 
@@ -83,26 +83,14 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['survey', 'apply', 'recall'], description: 'survey | apply | recall' },
+        action: { type: 'string', enum: ['survey', 'apply', 'recall'] },
         fold: { type: 'integer', description: 'recall: a fold event seq, as the listing prints it' },
         seq: { type: 'integer', description: 'recall: one original item, by its seq' },
         maxChars: { type: 'integer', description: 'recall: output cap in characters, 0 = uncapped' },
         folds: {
           type: 'array',
           description:
-            'apply: one entry per `hint:` span, in the listed order, starting at the block it names; each entry is [fromBlock, toBlock, summary]; inclusive, no reminder block, no user message; include every fold in one apply call',
-          items: {
-            type: 'array',
-            prefixItems: [
-              { type: 'integer', description: 'first block' },
-              { type: 'integer', description: 'last block' },
-              {
-                type: 'string',
-                description:
-                  'Next: <remaining work> then the conclusion. Write it once, straight into this field: nothing checks its shape, so no draft and no re-read in thinking.'
-              }
-            ]
-          }
+            'apply: one entry per `hint:` span, in the listed order, each starting at the `#a` it names and the last ending where the current step begins; an entry is [fromBlock, toBlock, summary], inclusive, covering no reminder block and no user message; `summary` = `Next:` + the conclusion; include every fold in one apply call'
         }
       },
       required: ['action'],
