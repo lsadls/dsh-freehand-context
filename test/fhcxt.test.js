@@ -18,12 +18,12 @@ import {
   planEdits,
   approxTokens,
   itemTokens,
-  isMeterItem,
+  isReminderItem,
   tailHint,
   renderSurvey,
   resolveContextPath,
   createFhcxtTool,
-  meterText,
+  reminderText,
   parseCurationPlan,
   curationPrompt,
   contextBreakdown,
@@ -55,9 +55,9 @@ const freshState = ({
     sessionProjections: null,
     seq: 0
   })
-  state.meter.tokens = tokens
-  state.meter.nodes = nodes
-  state.meter.breakdown = breakdown
+  state.reminder.tokens = tokens
+  state.reminder.nodes = nodes
+  state.reminder.breakdown = breakdown
   state.surface.view = view
   state.status.text = status
   state.status.fresh = fresh
@@ -142,7 +142,7 @@ const known = new Set(surface.map(item => item.seq))
 test('blockRanges groups a call with its results and breaks on an unanswered call', () => {
   const paired = blockRanges(surface)
   assert.equal(paired.length, 4)
-  assert.deepEqual(paired[1], { start: 1, end: 2, meter: false })
+  assert.deepEqual(paired[1], { start: 1, end: 2, reminder: false })
 
   const broken = blockRanges([
     { seq: 1, role: 'assistant', text: '', toolCalls: [call('c1')] },
@@ -151,26 +151,26 @@ test('blockRanges groups a call with its results and breaks on an unanswered cal
   assert.equal(broken.length, 2)
 })
 
-test('blockRanges flags a meter line but not ordinary user text', () => {
-  assert.equal(isMeterItem({ seq: 1, role: 'user', text: 'CURATE NOW over budget: x' }), true)
-  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'go' }), false)
-  assert.equal(isMeterItem({ seq: 3, role: 'assistant', text: 'CURATE NOW x' }), false)
+test('blockRanges flags a reminder line but not ordinary user text', () => {
+  assert.equal(isReminderItem({ seq: 1, role: 'user', text: 'CURATE NOW over budget: x' }), true)
+  assert.equal(isReminderItem({ seq: 2, role: 'user', text: 'go' }), false)
+  assert.equal(isReminderItem({ seq: 3, role: 'assistant', text: 'CURATE NOW x' }), false)
   assert.deepEqual(blockRanges([{ seq: 1, role: 'user', text: 'CURATE status: ok' }]), [
-    { start: 0, end: 0, meter: true }
+    { start: 0, end: 0, reminder: true }
   ])
 })
 
-test('the notice head is a meter line, so it is never counted as evidence', () => {
+test('the notice head is a reminder line, so it is never counted as evidence', () => {
   // The notice is an instruction, not a bare tool name; a regex anchored on a colon missed every
   // notice line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
   // stays recognised for old surfaces.
   assert.equal(
-    isMeterItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
+    isReminderItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
     true
   )
-  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
-  assert.equal(isMeterItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
-  assert.equal(isMeterItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
+  assert.equal(isReminderItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
+  assert.equal(isReminderItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
+  assert.equal(isReminderItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
 })
 
 test('foldsToItems emits {seq} for kept items and one replaces entry per run', () => {
@@ -410,8 +410,8 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
   assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
 })
 
-test('a meter block is refused as an endpoint, and refusals name the table size', async () => {
-  // A meter line is re-injected every step, so folding one looks applied while the tokens stay put.
+test('a reminder block is refused as an endpoint, and refusals name the table size', async () => {
+  // A reminder line is re-injected every step, so folding one looks applied while the tokens stay put.
   // The refusal also has to carry the table's size: the retry cannot spend a survey round trip on
   // learning it, because that survey is itself two new blocks.
   const withMeter = [
@@ -429,11 +429,11 @@ test('a meter block is refused as an endpoint, and refusals name the table size'
 
   const onMeter = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
   assert.equal(onMeter.ok, false)
-  assert.match(onMeter.rendered, /#2 is a meter line/)
-  assert.match(onMeter.rendered, /3 blocks, 1 of them meter lines/)
+  assert.match(onMeter.rendered, /#2 is a reminder line/)
+  assert.match(onMeter.rendered, /3 blocks, 1 of them reminder lines/)
 
   const outside = await tool.execute({ action: 'apply', folds: [[1, 99, 'next: x']] }, exec)
-  assert.match(outside.rendered, /3 blocks, 1 of them meter lines/)
+  assert.match(outside.rendered, /3 blocks, 1 of them reminder lines/)
 })
 
 test('a call still executing does not block a plan that keeps it', () => {
@@ -491,8 +491,8 @@ test('overlapping folds are refused instead of silently dropping the later run',
   assert.match(overlap.rendered, /#1-#3 and #2-#4 overlap/)
 })
 
-test('an executing call is allowed even when a meter line follows it', () => {
-  // The newest assistant item is not always the last item: a meter line can be appended after the call
+test('an executing call is allowed even when a reminder line follows it', () => {
+  // The newest assistant item is not always the last item: a reminder line can be appended after the call
   // the current turn is running. Keying the exemption on the literal last item refused those folds.
   const view = [
     { seq: 1, role: 'assistant', text: 'a', toolCalls: [call('old')] },
@@ -511,7 +511,7 @@ test('an executing call is allowed even when a meter line follows it', () => {
 
 test('tailHint names the foldable span without a cache figure', () => {
   // The hint is the span only: a token figure beside it was one more number to reconcile with the
-  // survey, and the model acts on the span. A meter line is still not an endpoint.
+  // survey, and the model acts on the span. A reminder line is still not an endpoint.
   const withMeter = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
@@ -536,7 +536,7 @@ test('survey prints the fold spans last, so a fold needs no boundary derived fro
 })
 
 test('survey names the block count beside the item count', () => {
-  // `items=` counts surface items with meter lines removed while block numbers include them, so the
+  // `items=` counts surface items with reminder lines removed while block numbers include them, so the
   // two numbers differ; a model reading `items=` as the block count folds one block too far.
   const lines = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } }).split(
     '\n'
@@ -544,7 +544,7 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
-test('survey marks real user messages, plugin notes, meter and empty blocks in the table', () => {
+test('survey marks real user messages, plugin notes, reminder and empty blocks in the table', () => {
   // A fold note is user-role but editable history: `isUserUtterance` excludes it for R1, so the table
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
   // One mark per block line replaces the `user:`/`note:` listings, which re-printed seqs and sizes.
@@ -558,7 +558,7 @@ test('survey marks real user messages, plugin notes, meter and empty blocks in t
   assert.match(text, /^#1 1 \S+ user task$/m)
   assert.match(text, /^#2 2 \S+ note Next: x/m)
   assert.match(text, /^#3 3 0 empty$/m)
-  assert.match(text, /^#4 4 \S+ meter Use fhcxt/m)
+  assert.match(text, /^#4 4 \S+ reminder Use fhcxt/m)
   assert.match(text, /not foldable/)
   assert.doesNotMatch(text, /, drop\)/)
 })
@@ -578,7 +578,7 @@ test('the folds schema carries the one-apply batching rule, not the description 
   assert.equal(tool.parameters.properties.folds.items.maxItems, 3)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const notice = meterText({ state, options })
+  const notice = reminderText({ state, options })
   assert.doesNotMatch(notice, /send every fold in one apply call/)
 })
 
@@ -683,15 +683,15 @@ test('the reminder names the tool and the span it asks for', () => {
       ]
     })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const first = meterText({ state: state(), options })
+  const first = reminderText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
   assert.equal(first, 'use fhcxt to compress now | over budget: 120,000; aim: 500 | hint:#2-#2')
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
-  same.meter.tokens += 40000
-  const again = meterText({ state: same, options })
+  same.reminder.tokens += 40000
+  const again = reminderText({ state: same, options })
   assert.match(again, /^use fhcxt to compress now \|/)
 })
 
@@ -700,12 +700,12 @@ test('a recorded measurement is a number, and the notice fires from it', () => {
   // `NaN`, which silenced every trigger and left the notice out of every step after the split.
   const state = freshState({ view: [{ seq: 1, role: 'user', text: 'hello' }] })
   record(state, { contextTokens: 120000 })
-  assert.equal(state.meter.tokens, 120000)
+  assert.equal(state.reminder.tokens, 120000)
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.match(meterText({ state, options }), /^use fhcxt to compress now \| over budget: 120,000/)
+  assert.match(reminderText({ state, options }), /^use fhcxt to compress now \| over budget: 120,000/)
   // A heuristic measurement is not a reason to nag: it is marked and stays silent.
   record(state, { contextTokens: 120000, estimated: true })
-  assert.equal(meterText({ state, options }), null)
+  assert.equal(reminderText({ state, options }), null)
 })
 
 test('a refusal the model has already read is announced once, not every step', () => {
@@ -716,14 +716,14 @@ test('a refusal the model has already read is announced once, not every step', (
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = state()
   first.status.set('context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey')
-  assert.match(meterText({ state: first, options }), /^fhcxt status: context edit not applied/)
-  assert.equal(meterText({ state: first, options }), null)
+  assert.match(reminderText({ state: first, options }), /^fhcxt status: context edit not applied/)
+  assert.equal(reminderText({ state: first, options }), null)
   first.status.set('context edit not applied: item 9 is not in your context')
-  assert.match(meterText({ state: first, options }), /item 9 is not in your context/)
+  assert.match(reminderText({ state: first, options }), /item 9 is not in your context/)
   // A success is never suppressed: the same fold can land twice in one session.
   first.status.set('context edit applied: 1 change')
-  assert.match(meterText({ state: first, options }), /context edit applied/)
-  assert.match(meterText({ state: first, options }), /context edit applied/)
+  assert.match(reminderText({ state: first, options }), /context edit applied/)
+  assert.match(reminderText({ state: first, options }), /context edit applied/)
 })
 
 test('`recall` lists folds from the session log and returns their originals', async () => {
@@ -876,8 +876,8 @@ test('adopt commits a fold through the same seam a file edit uses', async () => 
   assert.match(state.status.text, /^context edit applied: 1 change/)
   assert.equal(state.status.count, 1)
   // The baseline is re-armed: the recorded usage describes the request made before this edit.
-  assert.equal(state.meter.baselineStale, true)
-  assert.equal(state.meter.baselineTokens, null)
+  assert.equal(state.reminder.baselineStale, true)
+  assert.equal(state.reminder.baselineTokens, null)
   assert.equal(state.surface.lastStepInput, 0)
 
   // The mirror is the post-edit surface: the span became one item, the rest kept their seqs.
@@ -913,7 +913,7 @@ test('itemTokens counts the arguments of a tool call, not only its text', () => 
 
 test('tailHint lists foldable runs between protected user messages', () => {
   // A suffix fold keeps the oldest blocks in the request and re-sends them every step, so a start
-  // derived from the aim only buys one more meter line; a user message is never foldable, so it splits
+  // derived from the aim only buys one more reminder line; a user message is never foldable, so it splits
   // the hint instead of being named as part of a range.
   const view = [
     { seq: 1, role: 'user', text: 'a'.repeat(4000) },
@@ -956,11 +956,11 @@ test('survey prices its table and role split from the measured nodes', () => {
   })
   const text = renderSurvey({ session: sessionOf(surface), state })
   // Items 3 and 5 are the measured ones: the block table and the role split must use the node price;
-  // before this, only the meter line was priced and survey reported estimates.
+  // before this, only the reminder line was priced and survey reported estimates.
   assert.match(text, /^#2 2-3 4\.3k/m)
   assert.match(text, /^#4 5 1\.2k/m)
   assert.match(text, /tool=1\/4\.3k/)
-  const total = withPrices(surface, state.meter).reduce(
+  const total = withPrices(surface, state.reminder).reduce(
     (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),
     0
   )

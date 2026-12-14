@@ -60,7 +60,7 @@ No file means the entry is not mounted: the patch failed silently, so check the 
 
 ## 4. Turn it off
 
-Remove the entry, or set `meter: false` to keep the file and drop the notices. Nothing already in the
+Remove the entry, or set `reminder: false` to keep the file and drop the notices. Nothing already in the
 conversation changes: the mirror and the notices are ordinary surface items.
 
 ---

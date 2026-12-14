@@ -1,4 +1,4 @@
-# The meter line
+# The reminder line
 
 One user-role message, emitted on the steps that have something to say and on no others. Silence is
 the common case: a step whose surface is under the lines and whose last edit is already reported

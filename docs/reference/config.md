@@ -4,15 +4,15 @@ Passed as the plugin entry's `config`. Every field is optional.
 
 | Field                       | Type    | Default                     | Effect                                                                                                                                                      |
 | --------------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug`                     | boolean | `false`                     | Log the meter verdict, the delegated fold, and every file edit. A fold logs its whole plan, so expect volume.                                               |
+| `debug`                     | boolean | `false`                     | Log the reminder verdict, the delegated fold, and every file edit. A fold logs its whole plan, so expect volume.                                            |
 | `file`                      | string  | `~/.dsh/fhcxt/context.json` | Mirror path. `~` expands to the home directory, a relative path resolves against the session working directory, and `{sessionId}` is replaced when present. |
 | `sessionScoped`             | boolean | `true`                      | Isolate each session under `<dir>/<sessionId>/context.json`; a fork gets its own id and never shares a mirror.                                              |
-| `meter`                     | boolean | `true`                      | Emit the notice line. It appears only on a step that must curate or that reports a status; `false` keeps the file and drops the notices.                    |
+| `reminder`                  | boolean | `true`                      | Emit the notice line. It appears only on a step that must curate or that reports a status; `false` keeps the file and drops the notices.                    |
 | `maxItemChars`              | integer | `0`                         | Longest text one mirror item keeps; `0` keeps everything.                                                                                                   |
 | `recallMaxChars`            | integer | `8000`                      | Longest `recall` reply in characters before it is cut with an explicit marker; `0` is uncapped. A call's `maxChars` overrides it.                           |
 | `curateAtContext`           | integer | `0`                         | Context size in tokens at which the notice fires; `0` disables the trigger.                                                                                 |
 | `curateSinceEdit`           | integer | `0`                         | Growth since the last edit that triggers the same line; `0` disables it.                                                                                    |
-| `curateRepeatSteps`         | integer | `0`                         | Meter steps after which a standing, unheeded `over budget:` fires again without growth; `0` re-issues only on growth.                                       |
+| `curateRepeatSteps`         | integer | `0`                         | Reminder steps after which a standing, unheeded `over budget:` fires again without growth; `0` re-issues only on growth.                                    |
 | `curateAimRatio`            | number  | `0.125`                     | Target size for an `over budget:` notice as a fraction of the current surface, capped at half `curateAtContext`; a growth-only notice aims at the baseline. |
 | `curateDelegation`          | boolean | `false`                     | Run the fold from the plugin instead of instructing the model: one auxiliary request per firing.                                                            |
 | `curateDelegationProvider`  | string  | `''`                        | Route for the auxiliary call; empty disables the delegation.                                                                                                |
@@ -24,4 +24,4 @@ Passed as the plugin entry's `config`. Every field is optional.
 
 ---
 
-[The notice line](../learn/the-meter-line.md) · [Reference](index.md)
+[The notice line](../learn/the-reminder-line.md) · [Reference](index.md)

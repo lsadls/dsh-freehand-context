@@ -9,4 +9,4 @@ when no trigger fired).
 
 ---
 
-[The notice line](../learn/the-meter-line.md) · [Reference](index.md)
+[The notice line](../learn/the-reminder-line.md) · [Reference](index.md)

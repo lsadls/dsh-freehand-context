@@ -1,6 +1,6 @@
 # isUserUtterance
 
-`isUserUtterance(item) → boolean`. True for a real user message: role `user`, not a meter line, and
+`isUserUtterance(item) → boolean`. True for a real user message: role `user`, not a reminder line, and
 `sourceKind` is not one of the plugin's own kinds (`freehand-prune`, `freehand-edit`,
 `fhcxt-reminder`). A missing `sourceKind` counts as a real message, because legacy events and
 hand-built surfaces predate the field.

@@ -1,13 +1,13 @@
-# meterText
+# reminderText
 
-`meterText({ state, options, reuse = false }) → string | null`. Renders the notice for this step, or
+`reminderText({ state, options, reuse = false }) → string | null`. Renders the notice for this step, or
 `null` when there is nothing to say. A firing step opens with `use fhcxt to compress now`, then the
 trigger and its target, then the fold shape from `tailHint`. The tool's own schema carries the arguments — including the one-apply batching rule — so the notice names none of them, and everything the `survey` action prints (sizes, block ranking, per-role
 split) is left out rather than duplicated on every curating step. Before rendering, `state.surface.view`
-is priced with `withPrices(..., state.meter)`, so `tailHint` works on the harness's per-seq prices.
+is priced with `withPrices(..., state.reminder)`, so `tailHint` works on the harness's per-seq prices.
 
 `reuse` is the second rendering of the same step, after a delegated fold: it does not advance
-`state.meter.steps`, and it re-judges the new size only when the delegated plan was applied. The
+`state.reminder.steps`, and it re-judges the new size only when the delegated plan was applied. The
 probe's verdict is otherwise reused, so a second rendering cannot re-arm the repeat-step timer.
 
 `state.status.fresh` makes the line carry `state.status.line()`. Refusal statuses (`context edit not
@@ -18,4 +18,4 @@ status still print.
 
 ---
 
-[The notice line](../learn/the-meter-line.md) · [Reference](index.md)
+[The notice line](../learn/the-reminder-line.md) · [Reference](index.md)

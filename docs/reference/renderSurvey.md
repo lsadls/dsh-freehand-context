@@ -1,10 +1,10 @@
 # renderSurvey
 
 `renderSurvey({ session, state, options = DEFAULTS, preview = 24 }) → string`. The block table plus the
-size summary, each fact once: `items=`, `blocks=`, `tok=`, the meter count with its size and
+size summary, each fact once: `items=`, `blocks=`, `tok=`, the reminder count with its size and
 `not foldable` on the same line, token totals by role, `request=` when the surface measured one, and
-the `fixed=system … + tools …` split when `state.meter.breakdown` is set. Then one line per block —
-`#n firstSeq-lastSeq tok preview` — with ` meter`, ` note` (a plugin note, the only item of its block),
+the `fixed=system … + tools …` split when `state.reminder.breakdown` is set. Then one line per block —
+`#n firstSeq-lastSeq tok preview` — with ` reminder`, ` note` (a plugin note, the only item of its block),
 ` user` (a real utterance, the R1 set a fold must go around) or ` empty` as its marker. A plugin note
 folds like any other block, which is why it is `note` and not `user`.
 
@@ -19,8 +19,8 @@ the line already carries the role and the size, so the default is 24. There is n
 (`big:`) and no `user:`/`note:` listing: both re-printed sizes, seqs and block numbers the table
 already carries, and the mark on the block line says the same thing once.
 
-Every item is priced through `withPrices(..., state.meter)`, so `tok=`, the role split and the block
-sizes use `state.meter.nodes` (the harness's per-seq prices) instead of `itemTokens` when the session
+Every item is priced through `withPrices(..., state.reminder)`, so `tok=`, the role split and the block
+sizes use `state.reminder.nodes` (the harness's per-seq prices) instead of `itemTokens` when the session
 has been measured. `state.surface.lastStepInput` supplies `request=`.
 
 ---

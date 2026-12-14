@@ -12,7 +12,7 @@
  * request. Instead the file mirrors the session surface, and an edit becomes an ordinary durable
  * surface replacement of the kind the compaction plugins use: one node rewritten in place, or a
  * contiguous span swapped for one message of the model's own text. Those edits are replay-safe,
- * visible in the UI, and priced by the token meter, so the model sees its own context shrink in the
+ * visible in the UI, and priced by the host's `tokenMeter`, so the model sees its own context shrink in the
  * very next step.
  *
  * On a step that must curate or that reports a status, one user-role notice line is appended:
@@ -37,7 +37,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createCuration, estimate, foldRanges, measure, record, scanUsage } from './lib/curation.js'
 import { createDelegate } from './lib/delegate.js'
-import { meterText } from './lib/meter.js'
+import { reminderText } from './lib/reminder.js'
 import { createMirror } from './lib/mirror.js'
 import { CURATE_PURPOSE, DEFAULTS, resolveOptions } from './lib/options.js'
 import { clipRecall, foldIndex, renderRecallItem } from './lib/recall.js'
@@ -62,7 +62,7 @@ export const name = 'freehand-context'
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
   'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
-  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line, and the `hint:` fold spans as its last line.',
+  'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, and the `hint:` fold spans as its last line.',
   'apply folds block runs into notes, committed immediately: the `hint:` spans (notice or survey) are the fold ranges — start each entry at the `#a` it names, one entry per span in the listed order, and end the last one where your current step begins; `summary` = `Next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
 ].join('\n')
@@ -90,7 +90,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         folds: {
           type: 'array',
           description:
-            'apply: one entry per `hint:` span, in the listed order, starting at the block it names; each entry is [fromBlock, toBlock, summary]; inclusive, no meter block, no user message; include every fold in one apply call',
+            'apply: one entry per `hint:` span, in the listed order, starting at the block it names; each entry is [fromBlock, toBlock, summary]; inclusive, no reminder block, no user message; include every fold in one apply call',
           items: {
             type: 'array',
             prefixItems: [
@@ -169,7 +169,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
             .filter(item => item !== null)
         const foldLine = fold => {
           const tokens = itemsOf(fold.sourceEventSeqs).reduce(
-            (total, item) => total + pricedToken(item, state.meter),
+            (total, item) => total + pricedToken(item, state.reminder),
             0
           )
           const span = fold.startSeq === fold.endSeq ? `${fold.startSeq}` : `${fold.startSeq}-${fold.endSeq}`
@@ -232,8 +232,8 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
       // cannot afford to answer with another survey: the survey call is itself two new blocks, so the
       // table it printed is already stale by the time the retry resolves. Naming the table's size here
       // lets the retry fix its endpoints without spending the round trip.
-      const meters = ranges.filter(range => range.meter).length
-      const table = `${ranges.length} blocks, ${meters} of them meter lines`
+      const reminders = ranges.filter(range => range.reminder).length
+      const table = `${ranges.length} blocks, ${reminders} of them reminder lines`
       // A fold replaces a run of blocks with one note, so every block below it moves up. The numbers a
       // second call carries were resolved against the table the first call already shortened, and
       // `foldsToItems` would fold whatever now sits at those numbers while the reply still said
@@ -278,15 +278,15 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
             rendered: `context edit not applied: fold #${from}-#${to} is outside the block table (1..${ranges.length}) or backwards — the table now has ${table}`
           }
         }
-        // A meter line is re-injected every step, so folding it saves nothing and the next step puts an
+        // A reminder line is re-injected every step, so folding it saves nothing and the next step puts an
         // identical block back. Allowing it as an endpoint made a fold look successful while the tokens
         // stayed, and the retry then resolved its numbers against a table that had grown.
-        const meterAt = [from, to].find(block => ranges[block - 1].meter === true)
-        if (meterAt !== undefined) {
+        const reminderAt = [from, to].find(block => ranges[block - 1].reminder === true)
+        if (reminderAt !== undefined) {
           return {
             action: 'apply',
             ok: false,
-            rendered: `context edit not applied: #${meterAt} is a meter line, re-injected every step and not foldable; pick the block before or after it — the table now has ${table}`
+            rendered: `context edit not applied: #${reminderAt} is a reminder line, re-injected every step and not foldable; pick the block before or after it — the table now has ${table}`
           }
         }
         if (summary.length === 0) {
@@ -346,9 +346,9 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
 }
 
 /**
- * Register the editable-context mirror and the meter for every agent in this composition.
+ * Register the editable-context mirror and the reminder for every agent in this composition.
  * @param ctx - preset-scoped plugin context; listeners are disposed with it.
- * @param config - file placement and meter options.
+ * @param config - file placement and reminder options.
  */
 export function apply(ctx, config = {}) {
   const states = new WeakMap()
@@ -496,7 +496,7 @@ export function apply(ctx, config = {}) {
       }
 
       const decision = await next()
-      if (decision.kind === 'reject' || options.meter === false) return decision
+      if (decision.kind === 'reject' || options.reminder === false) return decision
 
       scanUsage(session, state)
       record(state, measure(session, state))
@@ -512,20 +512,20 @@ export function apply(ctx, config = {}) {
         0
       )
       if (pendingChars > 0) {
-        const contextTokens = state.meter.tokens ?? 0
+        const contextTokens = state.reminder.tokens ?? 0
         record(state, {
           contextTokens: contextTokens + Math.ceil(pendingChars / 3.6),
-          estimated: state.meter.estimated === true || contextTokens === 0
+          estimated: state.reminder.estimated === true || contextTokens === 0
         })
       }
-      if (state.meter.baselineTokens === null && state.surface.lastStepInput > 0) {
+      if (state.reminder.baselineTokens === null && state.surface.lastStepInput > 0) {
         // The first report after an edit still counts the request made *before* it. Adopting that size
         // would print a negative `since last edit` and would make `curateSinceEdit` climb back through
         // the whole compressed amount before it can fire. Skip it; the next report is the edited surface.
-        if (state.meter.baselineStale) {
-          state.meter.baselineStale = false
+        if (state.reminder.baselineStale) {
+          state.reminder.baselineStale = false
         } else {
-          state.meter.baselineTokens = state.meter.tokens ?? 0
+          state.reminder.baselineTokens = state.reminder.tokens ?? 0
           // This report is the first one that measures the edited surface, so it is where the pending
           // `after` becomes a real number and the status line can finally state both ends.
           const edit = state.status.edit
@@ -544,21 +544,21 @@ export function apply(ctx, config = {}) {
                 `${verb}, ${grouped(edit.before)} -> ${grouped(state.surface.lastStepInput)} context tokens.`
               )
             }
-            // The edit wrote a placeholder status; keep the file and the meter from disagreeing. Build
+            // The edit wrote a placeholder status; keep the file and the reminder from disagreeing. Build
             // fresh: writing the stale `state.surface.view` back would make the file lag the surface, and the
             // next delegated plan would resolve its block numbers against that stale listing.
             write(state, buildItems(session, options.maxItemChars), state.status.text, state.surface.lastStepInput)
           }
         }
       }
-      let text = meterText({ state, options })
+      let text = reminderText({ state, options })
       if (debugOn) {
-        const reasons = state.meter.verdict?.reasons ?? []
+        const reasons = state.reminder.verdict?.reasons ?? []
         debug(
-          `meter: ${state.meter.tokens ?? '?'} tokens, ${reasons.length > 0 ? `trigger ${reasons.join('; ')}` : 'no trigger'}`
+          `reminder: ${state.reminder.tokens ?? '?'} tokens, ${reasons.length > 0 ? `trigger ${reasons.join('; ')}` : 'no trigger'}`
         )
       }
-      // The meter asked for curation: do it here instead of asking the model to edit the file. The
+      // The reminder asked for curation: do it here instead of asking the model to edit the file. The
       // request this step is about to send still carries the pre-edit surface, so the notice reports
       // what happened rather than pretending the step already saw the shorter context.
       if (options.curateDelegation === true && text !== null && text.startsWith(NOTICE_HEAD)) {
@@ -577,12 +577,12 @@ export function apply(ctx, config = {}) {
           // `delegated: folded in the background, the rest is yours` either way — but whether the fold
           // left the surface under the thresholds decides if the model still has to fold, and is the
           // number a threshold tune is judged by.
-          const after = state.meter.tokens ?? 0
+          const after = state.reminder.tokens ?? 0
           debug(
             `delegate: applied — ${delegated.status ?? 'no status line'}; after fold ${after > 0 ? `${short(after)} tokens` : 'size unknown'} (absolute ${short(options.curateAtContext)}, growth ${short(options.curateSinceEdit)})${after > 0 && after > options.curateAtContext ? ', still over the absolute line' : ''}`
           )
         }
-        text = meterText({ state, options, reuse: true })
+        text = reminderText({ state, options, reuse: true })
       }
       state.status.endStep()
       // Silence is the common case: only a step that must curate, or a status, produces a notice.
@@ -593,9 +593,9 @@ export function apply(ctx, config = {}) {
         content: [{ type: 'text', text }],
         source: { kind: 'fhcxt-reminder', form: 'notice', summary: `fhcxt compress, turn ${turn} step ${step}` }
       }
-      // Step 1 of a turn: the message being answered is not on the surface yet, so the meter rides with
+      // Step 1 of a turn: the message being answered is not on the surface yet, so the reminder rides with
       // the admitted messages and lands after it. Later steps: the tool results are already committed,
-      // so appending keeps the meter last.
+      // so appending keeps the reminder last.
       if (step === 1 && decision.messages.length > 0) return { ...decision, messages: [...decision.messages, message] }
       session.append('user/message', message, { surfaceOp: 'append' })
       return decision
@@ -611,7 +611,7 @@ export {
   blockRanges,
   cacheTailNote,
   contextBreakdown,
-  isMeterItem,
+  isReminderItem,
   itemTokens,
   pricedToken,
   resolveContextPath,
@@ -620,5 +620,5 @@ export {
 } from './lib/surface.js'
 export { curationPrompt, foldsToItems, parseCurationPlan, summaryTiersText } from './lib/prompt.js'
 export { planEdits } from './lib/plan.js'
-export { curateHints, curateReason, meterText } from './lib/meter.js'
+export { curateHints, curateReason, reminderText } from './lib/reminder.js'
 export { renderSurvey } from './lib/survey.js'
