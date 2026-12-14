@@ -42,7 +42,7 @@ import { createMirror } from './lib/mirror.js'
 import { CURATE_PURPOSE, DEFAULTS, resolveOptions } from './lib/options.js'
 import { clipRecall, foldIndex, renderRecallItem } from './lib/recall.js'
 import { createState } from './lib/state.js'
-import { blockRanges, buildItems, itemOf, pricedToken, resolveContextPath, short } from './lib/surface.js'
+import { NOTICE_HEAD, blockRanges, buildItems, itemOf, pricedToken, resolveContextPath, short } from './lib/surface.js'
 import { foldsToItems } from './lib/prompt.js'
 import { renderSurvey } from './lib/survey.js'
 
@@ -51,7 +51,7 @@ export const name = 'freehand-context'
 
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
-  'Called for by the `fhcxt reminder` notice: fold the blocks you have concluded.',
+  'Called for by the `use fhcxt to compress now` notice: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` meter` = re-injected meter line.',
   'apply folds block runs into notes, committed immediately: `from`/`to` inclusive, non-overlapping, never a meter block; `summary` = `open:` (optional) + `next:` + conclusion. Refusal: `context edit not applied: <reason>`.',
   'Send every fold in one `apply` call: the runs are validated and committed together, and a second call would resolve its block numbers against the table the first one already shortened.',
@@ -520,7 +520,7 @@ export function apply(ctx, config = {}) {
       // The meter asked for curation: do it here instead of asking the model to edit the file. The
       // request this step is about to send still carries the pre-edit surface, so the notice reports
       // what happened rather than pretending the step already saw the shorter context.
-      if (options.curateDelegation === true && text !== null && text.startsWith('Use fhcxt')) {
+      if (options.curateDelegation === true && text !== null && text.startsWith(NOTICE_HEAD)) {
         const delegated = await curate(session, state)
         debug(
           delegated.rejected !== undefined
@@ -550,7 +550,7 @@ export function apply(ctx, config = {}) {
         id: randomUUID(),
         role: 'user',
         content: [{ type: 'text', text }],
-        source: { kind: 'fhcxt-reminder', form: 'notice', summary: `fhcxt reminder, turn ${turn} step ${step}` }
+        source: { kind: 'fhcxt-reminder', form: 'notice', summary: `fhcxt compress, turn ${turn} step ${step}` }
       }
       // Step 1 of a turn: the message being answered is not on the surface yet, so the meter rides with
       // the admitted messages and lands after it. Later steps: the tool results are already committed,

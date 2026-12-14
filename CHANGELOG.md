@@ -66,6 +66,9 @@ same seam a file edit uses`). That path had no test and exposed two bugs now fix
 
 ### Changed
 
+- The meter notice now opens with `use fhcxt to compress now` instead of `Use fhcxt`; the
+  delegation trigger matches the same `NOTICE_HEAD` constant, and `isMeterItem` still recognises old
+  `Use fhcxt` surfaces.
 - The meter hint is `hint:#a-#b` without the `(Xk re-sent)` figure. The span is the instruction; the
   cache figure was a second number the model had to reconcile with the survey, and it did not change
   which blocks to fold.

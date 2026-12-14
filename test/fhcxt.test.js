@@ -165,11 +165,16 @@ test('blockRanges flags a meter line but not ordinary user text', () => {
 })
 
 test('the notice head is a meter line, so it is never counted as evidence', () => {
-  // The notice starts with the bare tool name, not `Use fhcxt:`; a regex anchored on the colon missed
-  // it and let every notice line into `curateHints` and `tailHint` as if the user had said it.
-  assert.equal(isMeterItem({ seq: 1, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
-  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'Use fhcxt' }), true)
-  assert.equal(isMeterItem({ seq: 3, role: 'user', text: 'Use fhcxtual, not the tool' }), false)
+  // The notice is an instruction, not a bare tool name; a regex anchored on a colon missed every
+  // notice line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
+  // stays recognised for old surfaces.
+  assert.equal(
+    isMeterItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
+    true
+  )
+  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
+  assert.equal(isMeterItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
+  assert.equal(isMeterItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
 })
 
 test('foldsToItems emits {seq} for kept items and one replaces entry per run', () => {
@@ -545,13 +550,16 @@ test('the reminder names the tool and the span it asks for', () => {
   const first = meterText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, 'Use fhcxt | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2')
+  assert.equal(
+    first,
+    'use fhcxt to compress now | over budget: 120,000; aim: 500 | send every fold in one apply call | hint:#1-#2'
+  )
   assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
   same.meter.tokens.contextTokens += 40000
   const again = meterText({ state: same, options })
-  assert.match(again, /^Use fhcxt \|/)
+  assert.match(again, /^use fhcxt to compress now \|/)
 })
 
 test('a refusal the model has already read is announced once, not every step', () => {

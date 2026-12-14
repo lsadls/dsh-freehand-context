@@ -1,8 +1,8 @@
 # meterText
 
 `meterText({ state, options, reuse = false }) → string | null`. Renders the notice for this step, or
-`null` when there is nothing to say. A firing step is the tool name (`Use fhcxt`) plus the trigger and
-its target, then the fold shape from `tailHint`. The tool's own schema carries the arguments, so the
+`null` when there is nothing to say. A firing step opens with `use fhcxt to compress now`, then the
+trigger and its target, then the fold shape from `tailHint`. The tool's own schema carries the arguments, so the
 notice names none of them, and everything the `survey` action prints (sizes, block ranking, per-role
 split) is left out rather than duplicated on every curating step. Before rendering, `state.surface.view`
 is priced with `withPrices(..., state.meter)`, so `tailHint` works on the harness's per-seq prices.
