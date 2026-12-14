@@ -1,0 +1,167 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+- The context mirror defaults to `~/.dsh/fhcxt/<sessionId>/context.json` instead of `<workspace>/.fhcxt/<sessionId>/context.json`: every project needed its own `.gitignore`/`.prettierignore` entry, and `git clean` or deleting the checkout took the mirror with it. `resolveContextPath` expands a leading `~`; a relative `file` still resolves against the session working directory, so the old location remains one config line away. New export `resolveContextPath` with a reference page.
+- Docs cleanup against the three-section site: `docs/DETAIL.md`, `docs/how-it-works.md` and `docs/social-preview.png` are gone. Both documents described the larger fork's preset (a persona prompt with `complete: true`, one shell tool, `images` via `attachments`, `suppressRepeatReminder`, a `prices` config column, three test suites) — none of which exists in this package, and the changelog had already recorded their removal once. Facts that were still true have a home: the atomic-refusal rule and the accepted unchanged `{seq}` entry now sit in `docs/learn/edits-are-resolved-by-position-not-by-arithmetic.md`, `recall` in `docs/learn/the-fhcxt-tool.md`; the untagged JS block in `docs/learn/why-the-file-cannot-be-the-request.md` is marked as a sketch. Every Reference entry links to at least one Learn concept, and `docs/learn/the-meter-line.md`'s heading matches its concept name.
+- A refusal is announced once, not re-injected every step. `meterText` printed `fhcxt status:` whenever `statusFresh` was set, and each repeated attempt at the same bad edit set it again, so the same line rode the notice for as many steps as the model kept retrying. Refusal statuses (`context edit not applied:` / `curate delegation rejected the plan:`) are now suppressed while unchanged in `state.lastRefusal`; `write()` clears it, so a refusal after a real edit, a different refusal, and every applied status print as before.
+- An unchanged `{seq}` entry for an item the model never read no longer refuses the whole file edit. The keep branch of `planEdits` rejected such an id with "added after you last read this file; re-read it", but `state.blocked = raw` stops the mirror from ever being rewritten, so the file told to be re-read never lists that id and each attempt produced the same refusal again. Keeping an unseen id is a no-op (the `dropped` filter only counts known ids), so it is accepted; rewriting that item's text or naming it as a `replaces` endpoint is still refused, now naming `fhcxt survey` as the id source, and `HOW_TO_EDIT` says the same instead of recommending a re-read.
+- Pre-commit automation: `lint-staged` runs Prettier over staged files, then `npm run check` and `npm test`. Prettier is configured to the existing style (single quotes, no semicolons, width 120).
+- `survey` and the file mirror now price the items they print. `breakdownOf` read `read.contextBreakdown` while `getProjections` returns `{asOfSeq, values, meta}`, so the split was `null` on every step: `fixed=` never printed and `foldNeed` subtracted nothing. The split is read through `values.contextBreakdown` by an exported `contextBreakdown(session, projections)`. `survey` rebuilt its view without the measured prices, so `tok=`, the role split, `big:` and the block table stayed `itemTokens` estimates, and `usage.items` summed the same estimates; new `pricedToken` / `withPrices` price all three readers from `state.measurementNodes`. Three tests cover the envelope unwrap, the `fixed=` line and node-priced survey figures. "Route-priced" in the `estimate` and `tokensOf` comments now says what it means: projection nodes carry routed prices, text nodes may be heuristic.
+- The notice carries only what the survey cannot reproduce: `Use fhcxt | over budget: N; aim: N | hint:#a-#b (Xk re-sent)`. Three fields are gone — the threshold in `over budget:` (a model acts on the size, not on the line it is being compared to), the foldable-size field, and the `big:` ranking. The last two repeated the `fhcxt survey` table the persona makes the next step, so they were paid on every curating step for a second copy of data one call away; `biggestBlocks` had no other caller and is deleted. `fold:` is renamed `hint:` because it states the cache cost, and cache is the hint while the aim is the instruction. `growth only:` loses its threshold for the same reason.
+- `METER_LINE` matches `Use fhcxt` without the colon. The regex was anchored on `^Use fhcxt: `, which the notice head never was, so every notice line counted as surface evidence in `curateHints`, `tailHint` and the block map — the two-token blocks the old `big:` field reported were mostly earlier notices. The delegation check had the same anchor (`startsWith('Use fhcxt:')`), so `curateDelegation` never fired; both now match the head the notice actually writes. New test pins the head and the near-miss (`Use fhcxtual` is not a notice).
+- The surface is now sized in the provider's unit, not in a density heuristic. Every tool call's name and arguments are part of the request but were absent from `item.text` (`textOf` keeps text blocks), so the estimate read ~1.4x smaller than the provider's own count — a session measured 34k against a 53k request, and the difference was read as immovable overhead that was really this error. New export `itemTokens` prices text plus tool-call arguments; when the session has been measured, every figure the model reads (`big:`, `fold:`, `N tok in M items`, the survey table) uses `ctx.tokenMeter.measure().nodes` instead, and `itemTokens` is only the fallback. New reference page `docs/reference/itemTokens.md`.
+- The immovable part is read from the harness instead of subtracted. `ctx.sessionProjections.getProjections(session, ['contextBreakdown'])` gives `systemTokens`, `toolsTokens` and `messageTokens` directly; `survey` prints `fixed=system … + tools …` from it. Without the split the only way to size system + tools was the provider total minus an estimate, and that difference absorbed the estimate's error.
+- `tailHint` starts where the aim is reachable. It used to start at the earliest of the three biggest tool blocks — the cheapest shape to cache — which on a surface whose head is many small blocks proposed `#44-#223` and left a 53k request against a 23k aim; the model did exactly what the line said and was still over budget. The start is now the shortest suffix that removes `need` (aim minus the immovable part, from `meterText`), falling back to `#1` when no suffix can, and `(… re-sent)` stays as the cache hint. `tailHint(view, need)` replaces `tailHint(view, limit)`; two new tests pin the aim-driven start and the `#1` fallback.
+- The notice is an instruction, not a status line: `Use fhcxt survey then apply` followed by the data — the trigger and aim, the foldable size, the biggest blocks, the fold shape. `CURATE NOW` / `CURATE status:` are gone (`fhcxt status:` replaces the latter). A user turn that names a tool is obeyed; a "reminder" reads as housekeeping and gets ignored — the old line was ignored for a dozen consecutive steps in the session that produced this change. The notice names no arguments (the tool schema is resident and carries them) and no path (the tool reads the session it is called from), and the once-per-session explanation is gone with them.
+- `recall` reads the original texts from the session log instead of a self-maintained archive. `archiveFolds`, `foldedRuns`, `recallDir` and the `.fhcxt/<session>/recall/*.md` files are gone: a fold already leaves a `surfaceOp {op:'replace'}` event with its `sourceEventSeqs` in the log, so a second copy duplicated the original. The fold index scans `session.readEvents(0, session.seq)` and is cached on `state` by `session.seq`. `recall` with no arguments lists folds newest first (`fold N: seqs A-B (n items, X tok)`), `{fold}` returns every original item headed `## seq N [role]`, and `{seq}` returns one item's text — refused with the fold listing unless the seq is in some fold's `sourceEventSeqs`. `from`/`to` are removed from the schema. Original items are rendered by the same `itemOf` helper as surface items.
+- Stale comments and docs corrected after the log-backed `recall` and notice-line changes: the file header, `meter`, `curateAtContext`, `curateRepeatSteps`, `curateAimRatio`, `curateReason` and `meterText` comments no longer say a meter line is appended every step or that the notice prints a path; `docs/reference/config.md` matches the aim cap and growth-only baseline; both READMEs and both locales list the `recall` action.
+- New `recallMaxChars` config (default `8000`; `0` uncapped) and per-call `maxChars` override; `recall` output past the cap is cut with an explicit `[recall truncated: N more characters; …]` marker instead of being silently shortened. A non-integer or negative `maxChars`/`recallMaxChars` is refused.
+
+- `cordis.patch.yml` inserts the plugin entry instead of shipping `[]`: installing the package now mounts it (`curateAtContext: 64000`, `curateAimRatio: 0.125`, everything else at its default) without a hand-written `insert:` in the profile. The entry lands at the profile's root and carries no preset, persona or tool face. `docs/quick-start/index.md` and both READMEs describe overriding it by id (whole-key `config`) or `disabled: true`-ing it to mount a preset-scoped copy.
+- `icon.svg` removed: it was upstream's asset, byte-identical to `dsh-freehand`'s, and this package has no icon of its own. `exports["./icon"]` and the `files` entry go with it.
+- `author` is `Ayaneo`, with `Zhang Chen` kept under `contributors`; both READMEs gain a Provenance section naming `overboming/dsh-freehand` (MIT) as the source of the rewritten `index.js` and Microsoft Research's FreeHand as the idea behind both. `description` now says "a notice line when curation is due" instead of the removed per-call meter.
+
+- `engines.dsh` widened from `<0.3.0` to `<0.4.0`, `repository`/`homepage`/`bugs` moved to `dsh-freehand-context`, and the version set to `0.2.0` for the rename and the `fhcxt` tool, both breaking under SemVer.
+- `README.md` and `README.zh-CN.md` restored for the current package — purpose, install, mount, configuration, docs links — since `locale`'s `meta.detail` is gone and the bundle's detail page falls back to the README.
+- Both locales describe what the package does now: it registers the `fhcxt` tool, and the notice line appears only on a step that must curate or that reports a status. `docs/quick-start/index.md` and `docs/learn/the-meter-line.md` show that line instead of the removed per-step meter, and `docs/reference/config.md` restates `meter`.
+
+- Refuse an unknown `action` instead of running `apply`: a misspelled value fell through and folded whatever `folds` carried, so a typo silently rewrote the history it meant to inspect. `pruneAt` must now be an integer — a non-integer value used to fall back to the default 200 and prune results the caller never meant to prune while still replying `applied`. `survey` with `folds` still ignores them but now says so. Covers three new cases in `test/fhcxt.test.js`.
+- Tool description plus parameter docs cut from 3075 to 1199 characters (~770 to ~300 tokens, resident on every request; `description` alone 2413 to 507, parameters written at the density of a `dsh.json` entry). The operational contract stays: block line format, meter blocks unusable as endpoints, non-overlapping folds, the three-part summary, the cache-breakpoint shape, integer `pruneAt`, and the refusal wording. Cut the parts that `docs/curation-rules.md` states in full.
+
+- Summary format gains an optional `progress:` line (mandatory while a task is unfinished) listing done / todo / files touched this round. `validateSummary` excludes it from the verbatim body check: it records progress, not source text. Without it a fold leaves the model unable to tell which files already changed, so it re-reads them to find out — one to three wasted steps per fold. Only the first `progress:` line is a field; repeats are body text and get the verbatim check, so prose starting with `progress:` cannot bypass the anti-fabrication rule.
+
+### Added
+
+- `docs/quick-start/`, `docs/learn/` and `docs/reference/`, one directory per section and one file per concept or export: install and mount, the nine concepts in the order they depend on each other, then the configuration fields, the tool's parameters, and one file per public export. Packed by the `docs/` entry in `files`.
+
+- The `fhcxt` tool (`action: survey | apply`), which replaces the `scripts/curate.py` shell workflow: `survey` prints the size summary and the block table, `apply` takes `folds: [{from, to, summary}]` with integer block numbers and commits every run in one write (`origin: 'tool'`, so no file round-trip). Registered from the plugin itself, so a fold costs one tool call instead of a shell command plus a file edit.
+- `test/fhcxt.test.js` — 21 cases over the block table, the fold shape, the plan validator (empty user message, unknown/repeated seq, backwards span, a span separating a call from its result, `[pruned]` on a dropped result), the advisory summary check, and the tool entry point (integer/range/meter/empty-summary refusals, `pruneTools`).
+- A `user` message can no longer be emptied into `[pruned]`: emptying a tool result is a prune, emptying an instruction deletes a command, so that one edit is refused.
+- Summary contract (R3): `validateSummary()` requires a `next:` line and an optional `open:` line (existing paths or commands the agent ran verbatim); any path or command it names must appear verbatim in the folded text. `open:` is optional because a pure-cleanup fold has nothing to point back at, and demanding one item makes the model invent a path. `next:` is exempt; numbers are not checked. Neither the item count nor the length is capped: the model cannot tell 4 items from 3, and every cap only adds a `refused:` face, which is the most expensive failure. Length stays a prompt target (`summaryTiersText()`).
+- `recover:` on the `CURATE NOW` line: the `dsh-session` extraction command and the `[seq]` lookup, so a wrong fold is one cheap read away.
+
+### Removed
+
+- `docs/DETAIL.md`, `docs/how-it-works.md` and `docs/social-preview.png`, and `meta.detail` from both locales. They were inherited from a larger fork and had drifted from this package: a long document where the bundle contract wants one image line, links to `docs/curation-rules.md` that live outside the package, "no offline test suite" beside a suite of 46 cases, and "needs a DSH restart" for a linked source directory HMR replaces. With no preview to ship, `meta.detail` is omitted and the bundle falls back to its README, as the contract prescribes.
+
+### Changed
+
+- R3's summary checks are **advisory**: a summary whose `open:` path is missing, whose command is not verbatim in the folded span, or that names a path neither in the span nor on disk is still written, and the mismatch comes back as `Notes:` on the same `applied:` status. Refusing cost the model a full re-send of the summary plus another round, and output is the most expensive thing in the request (4x uncached input); every one of these checks is a heuristic that misfires on prose (a bare `dsh.json` in a conclusion line, a path quoted from an earlier block), so a wrong guess must not cost a round. `next:` missing is a note too.
+- `survey`'s first line names the block count next to the item count (`items=N blocks=M tok=…`): `items=` excludes meter lines while block numbers include them, so a model reading `items=` as the block count folded one block too far and paid a refusal. The tool path's `applied:` line also carries `cacheTailNote`, and its folds echo `fromBlock`/`toBlock` like the delegated plan does.
+- `#end` now means the last **foldable** block — only trailing meter lines are skipped — in both `tailHint` and `scripts/curate.py`; the block map marks meter blocks and `biggestBlocks` skips them.
+
+### Fixed
+
+- `planEdits` read a `{seq}` entry with no `text` as an emptied item, so every fold that spanned a user turn was refused with `item N is a user message; it cannot be emptied (R1)`. That is exactly the shape `foldsToItems` emits for every item outside the folded runs, so the `apply` action could not fold across the user's own messages at all. A missing `text` now means "keep this item as it is".
+- `apply` accepted a ` meter` block as a fold endpoint. A meter line is re-injected every step, so the fold reported `applied:` while the tokens stayed and the next step put an identical block back; the retry then resolved its numbers against a table that had grown. Endpoints on a meter block are refused. Every `apply` refusal now also names the table's size (`N blocks, M of them meter lines`), because the retry cannot afford a survey round trip to learn it — that survey is itself two new blocks.
+- `pairingProblem` required every tool call left on the surface to have its result, but the newest assistant item is the call the current turn is executing: its result is appended only after the tool returns, so **every fold made from inside a tool call was refused** with `item N calls the tool "…" whose result you removed`. The fold that answers a `CURATE NOW` is always such a call, which is why compressing took many steps. The last item's unfinished call is now allowed; a span that _covers_ it is still refused, by `rangePairingProblem`, because the result would then be appended to a surface without its call.
+- Overlapping `folds` were silently half-applied: `foldsToItems` indexes by `start`, so the second run's head vanished while the status still said `applied`. Overlaps are now refused with both block ranges named.
+- `pruneTools` could not be used on its own: an empty `folds` array was refused, so pruning large tool results always required inventing a fold. It is now a standalone action, and `pruneAt < 1` is refused instead of pruning everything.
+- `pairingProblem`'s allowance for an unfinished call keyed on the _last_ item, but a meter line is appended after the call it belongs to, so the executing call was not last and the fold was refused again. It now keys on the last **assistant** item.
+- `tailHint` summed only the foldable blocks, so the `(Xk re-sent)` figure omitted the meter lines inside the folded prefix — the ones cache matching also re-sends. A surface with a dozen meters under-reported by ~700 tokens, which is exactly the number the model acts on.
+- `scripts/curate.py` kept a dangling comment from the removed `--keep-user` user-message refusal, and `docs/curation-rules.md` / `docs/token-budget.md` still described the deleted floor and the old `protected_seqs()` semantics; both corrected.
+
+### Removed
+
+- `scripts/curate.py`, `docs/curation-rules.md`'s script-side validator, and every `--span`/`--summary`/`--file`/`--keep-user`/`--drop-meter` flag with it. The block table, the fold arithmetic, and the R1–R8 checks now live in one place (the plugin); the package and directory are renamed `dsh-freehand-context`, and the mirror is `.fhcxt/<sessionId>/context.json`.
+- The protected tail. `PROTECTED_TAIL`, `protectedSeqs()`, `protectedTokens()`, the `floor` in `curateReason`, and the shrink-on-protected-span branch of `apply` are gone, together with `SUMMARY_MAX_OPEN` and `SUMMARY_ITEM_MAX`. A rule that refuses a span by position pushes the model into folding older evidence it still needs, and a hard cap on a summary buys only re-sends until the same text fits. Keeping recent work is a judgement about content (R3/R4), not about block order.
+- `tailHint`'s number is `(Xk re-sent)` and counts the retained tail below the fold, not just the span.
+- `curationPrompt` defers to `docs/curation-rules.md` instead of restating the rules, and asks for the three-part summary. `curateDelegationSummaryChars` 400 → 600.
+- The meter now reports the **fold shape** next to the fold size: `fold:#a-#b (Xk re-sent)`, with `#a` the earliest of the three biggest tool-bearing blocks and `#b` the last foldable block (`tailHint`). The end is a literal number rather than `#end` because working an endpoint out by hand is the one arithmetic that still fails after a fold. A block with no tool result never anchors the hint (folding a user instruction is what the keep rule forbids), and when every big block sits in the last three the hint is omitted rather than pointing at a span that breaks that rule. Prompt cache is matched by prefix, so folding `#a` re-sends everything below it uncached; a suffix fold costs only its summary, an early fold plus a long retained tail pays the tail once and keeps it. The delegated prompt states the same rule as two allowed shapes (`index.js:313`), and a delegated `CURATE status` names what the plan left below its last fold (`cacheTailNote`, `index.js:251`, used at `:1339`).
+- `curateReason()` returns an `aim` as well as a trigger (`index.js:812`): when the absolute line fires, `min(current surface × curateAimRatio, half the line)` — the new `curateAimRatio` defaults to `0.125`, because a span folded into a summary keeps its conclusions and paths (measured: 128k → 16k reads as well as 128k → 100k) while a shallow fold returns over the line next step and pays a second cache break; when only growth fires, the last edit's baseline. A surface told `>= 100k` came back at 100k — the same problem one step later — so the meter prints `aim: fold to <= 16k` (`:937`) and the fold criteria say "fold by default, keep as the exception".
+
+### Removed
+
+- **The preset is gone; this package is now only the context half of Freehand.** The `preset-freehand`
+  entry, its `dsh-persona` registration with `complete: true`, and every tool-surface decision moved
+  out: the persona and the tool face belong to the mounting profile, and a fork that also shipped a
+  preset forced a second set of decisions on top of the profile's own. `cordis.patch.yml` is now an
+  empty patch, so mounting the package adds no plugin entry.
+- Multimodal admission: `richBlocks`, `imageBlocks`, `detectImageMediaType`, `loadImageRefs`,
+  `buildMessageContent`, `binaryTextProblem`, `admitPlanImages`, the `images` edit key, the
+  `maxImageBytes`/`maxBase64TextChars` limits and the base64 refusal. Edits are text only.
+- Cost reporting: `config.prices`, `prices.currency`, the meter's cost column, and the host
+  `usage.costUsd` fallback. DSH `0.2.x` keeps no universal price table and a per-row table is one
+  more value that goes stale silently.
+- The `tools/post-execute` hook that filtered `repeat-tool-reminder` (`suppressRepeatReminder`): the
+  reminder is the profile's to configure, and silently suppressing a host injection from a context
+  plugin was the wrong owner.
+- The one-shell restriction (`ctx.tools.restrict({ allow: ['bash'] })` on `agent/status`, plus
+  `singleTool`/`keepTools`), git exclusion (`gitExclude`, `.git/info/exclude` writes), and the
+  `agent/status` hook that carried both.
+- `inject` export, `maxBase64TextChars`, the offline test suites (`test/*.mjs` and the `test` script):
+  they tested the removed halves. Verification is a live session plus `--dump-config` stderr.
+- `tailHint(view)` names the whole foldable span, `#1` through the last non-meter block, instead of the shortest suffix that reaches `aim`. Context is a summary chain: a block no fold swallowed stays in the request and is re-sent every step, so a suffix that only reaches the aim keeps the oldest evidence and buys one more meter line — the model did what the line said and was still over budget. `need` is gone from the signature and `foldNeed` is deleted; `(Xk re-sent)` still counts everything from the fold's start down, meter lines included. Tests pin the `#1` start and the absence of the old `#3-#3` suffix.
+- `pruneTools` and `pruneAt` are gone from the `fhcxt` tool because pruning is no longer optional: every commit shortens tool results outside the folded runs to `[pruned]` above `200` tokens (`PRUNE_AT`). An opt-in flag meant the model had to notice the waste and spend a call on it, while a kept result over the line is what keeps a step large, and a dropped one inside a fold already becomes `[pruned]` through `planEdits`. `apply` with an empty `folds` is refused with `folds is empty, so the call would change nothing`, and `survey` now says only that `folds` is ignored.
+
+## [0.1.2] — 2026-12-03
+
+Aligned the model-facing guidance with upstream Freehand after a sentence-by-sentence comparison
+against `microsoft/FreeHand/src/freehand/prompt.md` and Appendix B of arXiv:2612.02442.
+
+### Changed
+
+- The context file path now appears on **every** meter line instead of only on `step === 1`. Upstream names `transcript.json` inside the system prompt, so every model call sees the affordance; in DSH one turn is one user input and can run a hundred steps, so a path mentioned once per turn was effectively gone for the rest of the task.
+- The prompt and the preset description say "after every model call" instead of "after every turn". Upstream's _turn_ is one model call plus its tool runs (it increments `turn` right before `call_model()` and appends the footer after the tool results), which is a DSH _step_; the behaviour already matched, only the vocabulary did not.
+- The prompt now names the file's location directly (`.freehand/<session id>/context.json`) and folds "reorder a section" into the listed `"replaces"` operation. No rule for _when_ to curate was added: upstream activation scales with the model-call count on its own, with no prompt rules on when to prune, and this port keeps that silence.
+
+### Added
+
+- `prices.currency` labels the meter's cost column, because a provider table may not be in dollars (host-reported `usage.costUsd` stays `$`).
+- The preset now configures DeepSeek's published **peak**-hour prices for `deepseek-flash` (`¥2` uncached input, `¥0.04` cache read, `¥8` output per million tokens; `cacheWrite` at the cache-read price, as DeepSeek bills no separate cache-write; off-peak is exactly half), so the footer carries the money signal upstream's footer always had.
+- Parity checks for the repeated path and the currency label (`test/parity.mjs`).
+
+## [0.1.1] — 2026-12-03
+
+### Added
+
+- Multimodal image viewing via `"images": ["path/to/image.png"]` on `user` and `replaces` items: validates local PNG/JPEG/WebP/GIF files (with `maxImageBytes`, default 10 MiB), admits them through the Host `attachments` service as native `{ type: 'image', attachment }` blocks, and mirrors `imageCount` alongside `hasImages`.
+- Session-scoped context file isolation (`sessionScoped: true` by default, resolving to `.freehand/<sessionId>/context.json`, with `{sessionId}` template support and workspace-relative path display on step 1).
+- `suppressRepeatReminder` option (default `true`) filtering Host-level `repeat-tool-reminder` injections on Freehand agents via `tools/post-execute`.
+- Defensive consumption of host-reported per-step `usage.costUsd` / `totalCostUsd` / `cost` (with explicit `config.prices` taking precedence), plus a `pricing` hint in `context.json` when no dollar pricing is active.
+- Offline parity test suite (`test/parity.mjs`).
+
+### Fixed
+
+- Separate `cacheReadTokens` and `cacheWriteTokens` accounting and billing (`config.prices.cacheWrite` now defaults to `input` instead of `cacheRead`).
+- Honest `tools` status (`unrestricted (...)`) in `context.json` when `ensureOneTool()` fails all shell candidates.
+- Explicit atomic refusal when existing `seq` items are reordered (guiding the model to use `"replaces": [startSeq, endSeq]`), and fixed `pos` sorting for `ranges` in `commitPlan()`.
+- Avoid incrementing `state.edits` on no-op reformats (`committed === 0`).
+
+## [0.1.0] — 2026-12-03
+
+First public release: the Freehand preset for DeepSeek Harness, ported from
+[arXiv:2612.02442](https://arxiv.org/abs/2612.02442).
+
+### Added
+
+- `freehand` agent preset: a ~225-word descriptive prompt registered with `complete: true`, one shell
+  row (`tool-bash`, or `tool-pwsh` where bash is absent), and no compaction, planning, filesystem,
+  search, goal, subagent, skill or web rows.
+- The editable context mirror at `<workspace>/.freehand/context.json`: every surface item listed with
+  its durable id, rewritten after each turn, adopted before the next model call.
+- Three edit operations — rewrite an item's text, replace a contiguous span with one message, drop
+  items — each committed as a durable surface replacement (`surfaceOp: 'replace'` with the exact
+  `sourceEventSeqs` the span covers).
+- Edit validation: span ids resolved by position on the current surface, ids the model never saw
+  refused, tool calls and their results kept together inside a span, assistant replies not rewritable
+  in place, tool results shortened rather than dropped, pasted base64 payloads refused, and every
+  refusal atomic with the file left untouched.
+- The per-turn meter line: turn and step, context tokens and share of the route window, growth since
+  the last edit, cumulative input (cached) and output tokens, elapsed time, edit count and the last
+  edit's effect, plus an optional dollar figure from `config.prices`.
+- Per-agent tool restriction to the one shell this composition mounts, registered once per session,
+  with a platform-aware shell allow list.
+- Workspace isolation: `.freehand/` appended once to the repository's `.git/info/exclude`, following
+  `gitdir:` and `commondir` for linked worktrees, never touching `.gitignore`.
+- Offline test suites (`test/offline.mjs`, `test/features.mjs`) driving the plugin against a session
+  stand-in with surface semantics matching `@deepseek-ai/dsh-session`.
+
+[Unreleased]: https://github.com/overboming/dsh-freehand/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/overboming/dsh-freehand/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/overboming/dsh-freehand/releases/tag/v0.1.0

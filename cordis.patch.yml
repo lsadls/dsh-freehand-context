@@ -1,0 +1,13 @@
+# This bundle mounts one plugin entry and nothing else: no preset, no persona, no tool face. The
+# mount site keeps its own prompt, tools and preset list; this entry adds the editable context file,
+# the notice line, and the `fhcxt` tool.
+#
+# The thresholds below are what makes the plugin do anything at all — without `curateAtContext` the
+# notice never fires and the file is written for nothing. Everything else stays at its default:
+# delegation off, `recoverCommand` empty (the extraction command is the deployment's own), debug off.
+- insert:
+    - id: freehand-context
+      name: dsh-freehand-context
+      config:
+        curateAtContext: 64000
+        curateAimRatio: 0.125

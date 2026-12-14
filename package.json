@@ -1,0 +1,63 @@
+{
+  "name": "dsh-freehand-context",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness plugin: the conversation as an editable context file, a notice line when curation is due, and the fhcxt tool that folds it.",
+  "license": "MIT",
+  "author": "Ayaneo",
+  "contributors": [
+    "Zhang Chen"
+  ],
+  "type": "module",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "plugin",
+    "context",
+    "context-management",
+    "freehand"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.4.0",
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs/",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepare": "husky",
+    "test": "node --test test/",
+    "check": "node --check index.js",
+    "format": "prettier --ignore-unknown --write .",
+    "format:check": "prettier --ignore-unknown --check .",
+    "pack:check": "npm pack --dry-run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/overboming/dsh-freehand-context.git"
+  },
+  "homepage": "https://github.com/overboming/dsh-freehand-context",
+  "bugs": {
+    "url": "https://github.com/overboming/dsh-freehand-context/issues"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3"
+  }
+}

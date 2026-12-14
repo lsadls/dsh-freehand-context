@@ -1,0 +1,638 @@
+/**
+ * Regression tests for the `fhcxt` tool's pure layer and its `apply` entry point.
+ *
+ * The fold contract has three parts that used to be separate programs — the block table, the plan
+ * validator, and the summary check — so the tests are grouped by which guarantee they pin:
+ * block numbering (a fold endpoint must stay legal after an edit), the plan (a fold must not empty a
+ * user message or separate a tool call from its result), and the tool itself (bad arguments must come
+ * back as text, never as a throw).
+ */
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { homedir } from 'node:os'
+import {
+  blockRanges,
+  foldsToItems,
+  planEdits,
+  validateSummary,
+  approxTokens,
+  itemTokens,
+  isMeterItem,
+  tailHint,
+  renderSurvey,
+  resolveContextPath,
+  createFhcxtTool,
+  meterText,
+  contextBreakdown,
+  withPrices
+} from '../index.js'
+
+// The summary check resolves `open:` and body paths against a workspace, so the tests pin it to the
+// repository root instead of the runner's cwd: a bare file name is checked for existence there, and
+// the test must not pass or fail on where `node --test` was invoked from.
+const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
+
+const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
+
+const messageOf = item => {
+  const content = []
+  for (const toolCall of item.toolCalls ?? []) {
+    content.push({ type: 'tool-call', id: toolCall.id, name: toolCall.name, arguments: toolCall.arguments })
+  }
+  if (typeof item.text === 'string' && item.text.length > 0) content.push({ type: 'text', text: item.text })
+  const message = { role: item.role, content }
+  if (item.role === 'tool') message.source = { callId: item.callId }
+  return message
+}
+
+const eventOf = item => ({
+  seq: item.seq,
+  type: item.role === 'tool' ? 'tool/result' : 'user/message',
+  data: { message: messageOf(item) }
+})
+
+/** A session stub exposing what `buildItems` and the log-backed `recall` read. */
+const sessionOf = (items, extraEvents = []) => {
+  const events = [...items.map(eventOf), ...extraEvents].sort((left, right) => left.seq - right.seq)
+  const bySeq = new Map(events.map(event => [event.seq, event]))
+  return {
+    seq: events.length === 0 ? 0 : events[events.length - 1].seq + 1,
+    surface: { nodes: items.map(item => String(item.seq)) },
+    eventAt: seq => bySeq.get(Number(seq)),
+    readEvents: async (fromSeq, toSeqExclusive) => events.slice(fromSeq, toSeqExclusive),
+    deriveEventMessage(event) {
+      return event.data.message
+    }
+  }
+}
+
+const surface = [
+  { seq: 1, role: 'user', text: 'go' },
+  { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
+  { seq: 3, role: 'tool', callId: 'c1', text: 'x'.repeat(2000) },
+  { seq: 4, role: 'user', text: 'later' },
+  { seq: 5, role: 'assistant', text: 'done' }
+]
+const known = new Set(surface.map(item => item.seq))
+
+test('blockRanges groups a call with its results and breaks on an unanswered call', () => {
+  const paired = blockRanges(surface)
+  assert.equal(paired.length, 4)
+  assert.deepEqual(paired[1], { start: 1, end: 2, meter: false })
+
+  const broken = blockRanges([
+    { seq: 1, role: 'assistant', text: '', toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'other', text: 'not mine' }
+  ])
+  assert.equal(broken.length, 2)
+})
+
+test('blockRanges flags a meter line but not ordinary user text', () => {
+  assert.equal(isMeterItem({ seq: 1, role: 'user', text: 'CURATE NOW over budget: x' }), true)
+  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'go' }), false)
+  assert.equal(isMeterItem({ seq: 3, role: 'assistant', text: 'CURATE NOW x' }), false)
+  assert.deepEqual(blockRanges([{ seq: 1, role: 'user', text: 'CURATE status: ok' }]), [
+    { start: 0, end: 0, meter: true }
+  ])
+})
+
+test('the notice head is a meter line, so it is never counted as evidence', () => {
+  // The notice starts with the bare tool name, not `Use fhcxt:`; a regex anchored on the colon missed
+  // it and let every notice line into `curateHints` and `tailHint` as if the user had said it.
+  assert.equal(isMeterItem({ seq: 1, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
+  assert.equal(isMeterItem({ seq: 2, role: 'user', text: 'Use fhcxt' }), true)
+  assert.equal(isMeterItem({ seq: 3, role: 'user', text: 'Use fhcxtual, not the tool' }), false)
+})
+
+test('foldsToItems emits {seq} for kept items and one replaces entry per run', () => {
+  const items = foldsToItems(surface, [{ start: 1, end: 2, from: 2, to: 3, summary: 'note' }])
+  assert.deepEqual(items, [{ seq: 1 }, { replaces: [2, 3], text: 'note' }, { seq: 4 }, { seq: 5 }])
+})
+
+test('a kept {seq} entry with no text survives — the shape foldsToItems emits', () => {
+  // This is the regression that made every fold across a user turn impossible: the plan read the
+  // missing text as an empty string and then refused the user message as emptied.
+  const items = foldsToItems(surface, [{ start: 1, end: 2, from: 2, to: 3, summary: 'next: x\nnote' }])
+  const plan = planEdits(surface, { items }, known, {})
+  assert.equal(plan.reject, undefined)
+  assert.equal(plan.ranges.length, 1)
+  assert.deepEqual(plan.ranges[0].seqs, [2, 3])
+})
+
+test('emptying a user message is refused (R1)', () => {
+  const items = surface.map(item => ({ ...item }))
+  items[0] = { seq: 1, text: '' }
+  const plan = planEdits(surface, { items }, known, {})
+  assert.match(plan.reject, /item 1 is a user message/)
+})
+
+test('an unknown or repeated seq is refused', () => {
+  const unknown = planEdits(surface, { items: [{ seq: 99, text: 'x' }] }, known, {})
+  assert.match(unknown.reject, /99 is not in your context/)
+
+  const twice = planEdits(
+    surface,
+    {
+      items: [
+        { seq: 1, text: 'go' },
+        { seq: 1, text: 'go' }
+      ]
+    },
+    known,
+    {}
+  )
+  assert.match(twice.reject, /item 1 appears twice/)
+})
+
+test('keeping an item added after the mirror was written is a no-op, not a refusal', () => {
+  // `state.blocked = raw` stops the mirror being rewritten, so a refusal that tells the model to
+  // re-read sends it back to the same file: the unseen id never appears there and every attempt is
+  // refused the same way. Carrying it unchanged costs nothing, since `dropped` only filters known ids.
+  const view = [...surface, { seq: 6, role: 'user', text: 'the new turn' }]
+  const kept = planEdits(view, { items: [...surface.map(item => ({ seq: item.seq })), { seq: 6 }] }, known, {})
+  assert.equal(kept.reject, undefined)
+  assert.equal(
+    kept.edits.some(edit => edit.seq === 6),
+    false
+  )
+  const verbatim = planEdits(view, { items: [{ seq: 1 }, { seq: 6, text: 'the new turn' }] }, known, {})
+  assert.equal(verbatim.reject, undefined)
+})
+
+test('rewriting or spanning an item added after the mirror was written is still refused', () => {
+  const view = [...surface, { seq: 6, role: 'user', text: 'the new turn' }]
+  const rewrite = planEdits(view, { items: [{ seq: 6, text: 'edited' }] }, known, {})
+  assert.match(rewrite.reject, /Item 6 was added after the mirror you read was written/)
+  assert.match(rewrite.reject, /fhcxt survey/)
+
+  const span = planEdits(view, { items: [{ replaces: [5, 6], text: 'next: x' }] }, known, {})
+  assert.match(span.reject, /"replaces" \[5, 6\]: item 6 was added after the mirror you read was written/)
+  assert.match(span.reject, /fhcxt survey/)
+})
+
+test('a backwards replaces span is refused', () => {
+  const plan = planEdits(surface, { items: [{ replaces: [3, 2], text: 'x' }] }, known, {})
+  assert.match(plan.reject, /is backwards/)
+})
+
+test('a span that separates a tool call from its result is refused', () => {
+  const plan = planEdits(
+    surface,
+    { items: [{ replaces: [2, 2], text: 'x' }, { seq: 1 }, { seq: 3 }, { seq: 4 }, { seq: 5 }] },
+    known,
+    {}
+  )
+  assert.match(plan.reject, /tool call "c1"/)
+})
+
+test('a dropped tool result is shortened to [pruned], a dropped call-carrying reply is kept', () => {
+  const plan = planEdits(surface, { items: [{ seq: 1 }, { seq: 4 }, { seq: 5 }] }, known, {})
+  assert.equal(plan.reject, undefined)
+  assert.ok(plan.edits.some(edit => edit.seq === 3 && edit.text === '[pruned]'))
+  assert.ok(plan.notes.some(note => note.includes('item 2 carries tool calls')))
+})
+
+test('validateSummary reports rather than blocks, and checks pointers that are given', () => {
+  assert.deepEqual(validateSummary('progress: x', 'body', repoRoot), ['summary needs a `next:` line (R3): future work'])
+  assert.deepEqual(validateSummary('next: y', 'body', repoRoot), [])
+  assert.match(validateSummary('next: y\nopen: nowhere/at/all.js', 'body', repoRoot)[0], /path does not exist/)
+  assert.match(
+    validateSummary('next: y\nsee nowhere-else.js', 'body', repoRoot)[0],
+    /neither in the folded text nor on disk/
+  )
+  // A path that is on disk and absent from the span is not invented, so it is not reported.
+  assert.deepEqual(validateSummary('next: y\nsee CHANGELOG.md', 'body', repoRoot), [])
+})
+
+test('approxTokens keeps ASCII at ~4 chars per token and CJK at ~1', () => {
+  assert.equal(approxTokens('abcd'.repeat(250)), 250)
+  assert.equal(approxTokens('中'.repeat(100)), 100)
+  assert.equal(approxTokens(''), 0)
+})
+
+test('the tool refuses bad folds as text instead of throwing', async () => {
+  const items = surface
+  const state = { status: '' }
+  const adopt = async () => ({ ok: true })
+  const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
+  const exec = { agent: { session: sessionOf(items) } }
+
+  const notInteger = await tool.execute({ action: 'apply', folds: [{ from: 1.5, to: 2, summary: 'x' }] }, exec)
+  assert.equal(notInteger.ok, false)
+  assert.match(notInteger.rendered, /need integer block numbers/)
+
+  const outOfRange = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 99, summary: 'x' }] }, exec)
+  assert.match(outOfRange.rendered, /outside the block table/)
+
+  const emptySummary = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 2, summary: '   ' }] }, exec)
+  assert.match(emptySummary.rendered, /empty summary/)
+
+  const noFolds = await tool.execute({ action: 'apply' }, exec)
+  assert.match(noFolds.rendered, /folds is empty/)
+})
+
+test('a meter block is refused as an endpoint, and refusals name the table size', async () => {
+  // A meter line is re-injected every step, so folding one looks applied while the tokens stay put.
+  // The refusal also has to carry the table's size: the retry cannot spend a survey round trip on
+  // learning it, because that survey is itself two new blocks.
+  const withMeter = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'user', text: 'CURATE NOW over budget: x' },
+    { seq: 3, role: 'assistant', text: 'done' }
+  ]
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(withMeter) } }
+
+  const onMeter = await tool.execute({ action: 'apply', folds: [{ from: 2, to: 2, summary: 'next: x' }] }, exec)
+  assert.equal(onMeter.ok, false)
+  assert.match(onMeter.rendered, /#2 is a meter line/)
+  assert.match(onMeter.rendered, /3 blocks, 1 of them meter lines/)
+
+  const outside = await tool.execute({ action: 'apply', folds: [{ from: 1, to: 99, summary: 'next: x' }] }, exec)
+  assert.match(outside.rendered, /3 blocks, 1 of them meter lines/)
+})
+
+test('a call still executing does not block a plan that keeps it', () => {
+  // The fold that answers `CURATE NOW` runs inside a tool call, so the newest assistant item has no
+  // result yet. Demanding that pair refused every such fold; a span that covers the call is still
+  // refused, because the result would then be appended to a surface without it.
+  const executing = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'thinking' },
+    { seq: 3, role: 'assistant', text: '', toolCalls: [call('now')] }
+  ]
+  const knownExecuting = new Set([1, 2, 3])
+
+  const kept = planEdits(executing, { items: [{ replaces: [1, 2], text: 'next: x' }, { seq: 3 }] }, knownExecuting, {})
+  assert.equal(kept.reject, undefined)
+  assert.equal(kept.ranges.length, 1)
+
+  const covering = planEdits(executing, { items: [{ replaces: [1, 3], text: 'next: x' }] }, knownExecuting, {})
+  assert.match(covering.reject, /tool call "now"/)
+})
+
+test('overlapping folds are refused instead of silently dropping the later run', async () => {
+  // `foldsToItems` keys runs by their first surface index, so the second of two overlapping runs was
+  // never emitted while the reply still said `applied:`.
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(surface) } }
+
+  const overlap = await tool.execute(
+    {
+      action: 'apply',
+      folds: [
+        { from: 1, to: 3, summary: 'next: a' },
+        { from: 2, to: 4, summary: 'next: b' }
+      ]
+    },
+    exec
+  )
+  assert.equal(overlap.ok, false)
+  assert.match(overlap.rendered, /#1-#3 and #2-#4 overlap/)
+})
+
+test('an executing call is allowed even when a meter line follows it', () => {
+  // The newest assistant item is not always the last item: a meter line can be appended after the call
+  // the current turn is running. Keying the exemption on the literal last item refused those folds.
+  const view = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: '', toolCalls: [call('now')] },
+    { seq: 3, role: 'user', text: 'CURATE status: idle' }
+  ]
+  const plan = planEdits(
+    view,
+    { items: [{ replaces: [1, 1], text: 'next: x' }, { seq: 2 }, { seq: 3 }] },
+    new Set([1, 2, 3]),
+    {}
+  )
+  assert.equal(plan.reject, undefined)
+  assert.equal(plan.ranges.length, 1)
+})
+
+test('tailHint counts meter lines in the re-sent figure', () => {
+  // Cache is matched by prefix, so a meter line inside the folded prefix is re-sent with it. Summing
+  // only the foldable blocks under-reported every surface that had accumulated meters.
+  const withMeter = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
+  ]
+  const hint = tailHint(withMeter)
+  assert.match(hint, /^hint:#1-#1 \(/)
+  const size = Number(hint.match(/\((\d+)/)[1])
+  assert.ok(size > 200, `re-sent must include the meter block, got ${hint}`)
+})
+
+test('survey names the block count beside the item count', () => {
+  // `items=` counts surface items with meter lines removed while block numbers include them, so the
+  // two numbers differ; a model reading `items=` as the block count folds one block too far.
+  const lines = renderSurvey(sessionOf(surface), { status: '' }, { maxItemChars: 0 }).split('\n')
+  assert.match(lines[0], /^items=5 blocks=4 tok=/)
+})
+
+test('an unknown action is refused instead of falling through to apply', async () => {
+  // A misspelled action used to run the apply branch, so a typo folded the history it meant to inspect.
+  const state = { status: '' }
+  const adopted = []
+  const adopt = async (_s, _st, body) => {
+    adopted.push(body)
+    return { ok: true }
+  }
+  const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
+  const exec = { agent: { session: sessionOf(surface) } }
+
+  const bogus = await tool.execute({ action: 'bogus', folds: [{ from: 1, to: 1, summary: 'next: x' }] }, exec)
+  assert.equal(bogus.ok, false)
+  assert.match(bogus.rendered, /unknown action "bogus"/)
+  assert.equal(adopted.length, 0)
+})
+
+test('survey ignores folds and says so', async () => {
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(surface) } }
+  const out = await tool.execute({ action: 'survey', folds: [{ from: 1, to: 1, summary: 'next: x' }] }, exec)
+  assert.match(out.rendered, /survey is read-only/)
+  const quiet = await tool.execute({ action: 'survey' }, exec)
+  assert.doesNotMatch(quiet.rendered, /read-only/)
+})
+
+test('the reminder names the tool and prices the cache break it asks for', () => {
+  const state = () => ({
+    meter: { contextTokens: 120000 },
+    baselineTokens: 100000,
+    view: [
+      { seq: 1, role: 'user', text: 'hello' },
+      { seq: 2, role: 'tool', callId: 'c1', text: 'x'.repeat(4000) }
+    ],
+    edits: 0,
+    lastEdit: null,
+    path: '.fhcxt/s/context.json',
+    meterSteps: 0,
+    toolTokensBaseline: null,
+    status: null,
+    statusFresh: false
+  })
+  const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  const first = meterText(state(), 1, 1, options)
+  // A user turn that names the tool: the arguments live in the tool's own schema, so the notice does
+  // not repeat them, and it carries no path the tool can find by itself.
+  assert.equal(first, 'Use fhcxt | over budget: 120,000; aim: 500 | hint:#1-#2 (1.0k re-sent)')
+  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:/)
+  // No once-per-session explanation either: the tool's description carries the contract.
+  const same = state()
+  same.meter.contextTokens += 40000
+  const again = meterText(same, 1, 2, options)
+  assert.match(again, /^Use fhcxt \|/)
+})
+
+test('a refusal the model has already read is announced once, not every step', () => {
+  // A model that keeps resending the same bad edit re-runs `adopt` every step; a status line that
+  // never changes is read as housekeeping and costs a notice per step, so the second identical
+  // refusal stays silent. A different refusal, or any status after a real edit, shows again.
+  const state = () => ({
+    meter: { contextTokens: 100 },
+    baselineTokens: 100,
+    view: [{ seq: 1, role: 'user', text: 'hello' }],
+    edits: 0,
+    lastEdit: null,
+    path: '.fhcxt/s/context.json',
+    meterSteps: 0,
+    toolTokensBaseline: null,
+    status: null,
+    statusFresh: false
+  })
+  const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  const first = state()
+  first.status = 'context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey'
+  first.statusFresh = true
+  assert.match(meterText(first, 1, 1, options), /^fhcxt status: context edit not applied/)
+  first.statusFresh = true
+  assert.equal(meterText(first, 1, 2, options), null)
+  first.status = 'context edit not applied: item 9 is not in your context'
+  first.statusFresh = true
+  assert.match(meterText(first, 1, 3, options), /item 9 is not in your context/)
+  // A success is never suppressed: the same fold can land twice in one session.
+  first.status = 'context edit applied: 1 change'
+  first.statusFresh = true
+  assert.match(meterText(first, 1, 4, options), /context edit applied/)
+  first.statusFresh = true
+  assert.match(meterText(first, 1, 5, options), /context edit applied/)
+})
+
+test('`recall` lists folds from the session log and returns their originals', async () => {
+  // The session log already keeps the events a fold replaced, so recall reads the log instead of a
+  // side archive: one replace surface op is one fold, and its sourceEventSeqs name the originals.
+  const originals = [
+    { seq: 2, role: 'assistant', text: 'running', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'EXACT BYTES: 0xdeadbeef' },
+    { seq: 4, role: 'assistant', text: 'done' }
+  ]
+  const replacement = {
+    seq: 5,
+    surfaceOp: { op: 'replace', startSeq: 2, endSeq: 4 },
+    sourceEventSeqs: [2, 3, 4],
+    ...eventOf({ seq: 5, role: 'user', text: '[context pruned: 3 messages]' })
+  }
+  const visible = [
+    { seq: 1, role: 'user', text: 'task' },
+    { seq: 5, role: 'user', text: '[context pruned: 3 messages]' }
+  ]
+  const session = sessionOf(visible, [...originals.map(eventOf), replacement])
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session } }
+
+  const list = await tool.execute({ action: 'recall' }, exec)
+  assert.equal(list.ok, true)
+  assert.match(list.rendered, /fold 5: seqs 2-4 \(3 items, [\d.]+k? tok\)/)
+  assert.match(list.rendered, /\{fold\}.*\{seq\}/)
+
+  const whole = await tool.execute({ action: 'recall', fold: 5 }, exec)
+  assert.equal(whole.ok, true)
+  assert.match(whole.rendered, /## seq 2 \[assistant\]/)
+  assert.match(whole.rendered, /## seq 3 \[tool\]/)
+  assert.match(whole.rendered, /## seq 4 \[assistant\]/)
+  assert.match(whole.rendered, /- call c1 rg \{\}/)
+  assert.match(whole.rendered, /EXACT BYTES: 0xdeadbeef/)
+
+  const one = await tool.execute({ action: 'recall', seq: 3 }, exec)
+  assert.equal(one.ok, true)
+  assert.match(one.rendered, /## seq 3 \[tool\]/)
+  assert.match(one.rendered, /EXACT BYTES: 0xdeadbeef/)
+
+  const notFolded = await tool.execute({ action: 'recall', seq: 1 }, exec)
+  assert.equal(notFolded.ok, false)
+  assert.match(notFolded.rendered, /seq 1 is not in any folded span/)
+  assert.match(notFolded.rendered, /fold 5: seqs 2-4/)
+
+  const noFold = await tool.execute({ action: 'recall', fold: 99 }, exec)
+  assert.equal(noFold.ok, false)
+  assert.match(noFold.rendered, /no fold with event seq 99/)
+
+  const both = await tool.execute({ action: 'recall', fold: 5, seq: 3 }, exec)
+  assert.equal(both.ok, false)
+  assert.match(both.rendered, /not both/)
+})
+
+test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped', async () => {
+  const original = { seq: 2, role: 'assistant', text: 'x'.repeat(500) }
+  const replacement = {
+    seq: 3,
+    surfaceOp: { op: 'replace', startSeq: 2, endSeq: 2 },
+    sourceEventSeqs: [2],
+    ...eventOf({ seq: 3, role: 'user', text: '[context pruned: 1 message]' })
+  }
+  const session = sessionOf([{ seq: 1, role: 'user', text: 'task' }], [eventOf(original), replacement])
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0, recallMaxChars: 100 }
+  })
+  const exec = { agent: { session } }
+  const clipped = await tool.execute({ action: 'recall', fold: 3 }, exec)
+  assert.match(clipped.rendered, /\[recall truncated: \d+ more characters/)
+  const uncapped = await tool.execute({ action: 'recall', fold: 3, maxChars: 0 }, exec)
+  assert.doesNotMatch(uncapped.rendered, /recall truncated/)
+  assert.match(uncapped.rendered, /x{500}/)
+  const bad = await tool.execute({ action: 'recall', fold: 3, maxChars: -1 }, exec)
+  assert.equal(bad.ok, false)
+  assert.match(bad.rendered, /maxChars must be a non-negative integer/)
+})
+
+test('`recall` caches the fold index until the session log grows', async () => {
+  const state = { status: '' }
+  let reads = 0
+  const events = [eventOf({ seq: 1, role: 'user', text: 'task' })]
+  const session = {
+    seq: 2,
+    surface: { nodes: ['1'] },
+    eventAt: seq => events.find(event => event.seq === Number(seq)),
+    async readEvents(fromSeq, toSeqExclusive) {
+      reads += 1
+      return events.slice(fromSeq, toSeqExclusive)
+    },
+    deriveEventMessage: event => event.data.message
+  }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session } }
+  await tool.execute({ action: 'recall' }, exec)
+  await tool.execute({ action: 'recall' }, exec)
+  assert.equal(reads, 1)
+  events.push({
+    seq: 2,
+    surfaceOp: { op: 'replace', startSeq: 1, endSeq: 1 },
+    sourceEventSeqs: [1],
+    ...eventOf({ seq: 2, role: 'user', text: 'note' })
+  })
+  session.seq = 3
+  const list = await tool.execute({ action: 'recall' }, exec)
+  assert.equal(reads, 2)
+  assert.match(list.rendered, /fold 2: seqs 1 \(1 item, /)
+})
+
+test('itemTokens counts the arguments of a tool call, not only its text', () => {
+  // `textOf` keeps text blocks only, so a `bash` call's command line lives in `toolCalls.arguments`.
+  // Sizing by `text` alone read the surface ~1.4x smaller than the provider's own count, which made
+  // `aim` look unreachable and put the biggest command lines outside `big:`.
+  const callHeavy = {
+    seq: 1,
+    role: 'assistant',
+    text: '',
+    toolCalls: [{ id: 'c1', name: 'bash', arguments: JSON.stringify({ command: 'x'.repeat(4000) }) }]
+  }
+  assert.equal(approxTokens(callHeavy.text), 0)
+  assert.ok(itemTokens(callHeavy) >= 1000, `arguments must be priced, got ${itemTokens(callHeavy)}`)
+})
+
+test('tailHint names the whole span, because every concluded block belongs in a summary', () => {
+  // A suffix fold keeps the oldest blocks in the request and re-sends them every step, so a start
+  // derived from the aim only buys one more meter line. The hint names #1 down.
+  const view = [
+    { seq: 1, role: 'user', text: 'a'.repeat(4000) },
+    { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(4000) },
+    { seq: 4, role: 'user', text: 'c'.repeat(4000) }
+  ]
+  assert.match(tailHint(view), /^hint:#1-#3 \(/)
+  // A suffix fold that reaches the aim is still a block left unfolded above it.
+  assert.doesNotMatch(tailHint(view), /hint:#3-#3/)
+})
+
+test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
+  const wrapped = {
+    getProjections: () => ({
+      asOfSeq: 3,
+      values: { contextBreakdown: { systemTokens: 11, toolsTokens: 22, messageTokens: 33 } },
+      meta: {}
+    })
+  }
+  assert.deepEqual(contextBreakdown({ seq: 3 }, wrapped), { systemTokens: 11, toolsTokens: 22, messageTokens: 33 })
+  // The flat shape is the defect: `getProjections` always wraps, so a bare read yields undefined on
+  // every step and `fixed=` plus the `fixed` term of `foldNeed` silently vanish.
+  const flat = { getProjections: () => ({ contextBreakdown: { systemTokens: 1, toolsTokens: 2, messageTokens: 3 } }) }
+  assert.equal(contextBreakdown({ seq: 3 }, flat), null)
+  assert.equal(contextBreakdown({ seq: 3 }, null), null)
+})
+
+test('survey prints the immovable split when the harness reported one', () => {
+  const state = { breakdown: { systemTokens: 1234, toolsTokens: 567 } }
+  const text = renderSurvey(sessionOf(surface), state)
+  assert.match(text, /^fixed=system 1\.2k \+ tools 567$/m)
+})
+
+test('survey prices its table and role split from the measured nodes', () => {
+  const state = {
+    measurementNodes: new Map([
+      [3, 4321],
+      [5, 1234]
+    ])
+  }
+  const text = renderSurvey(sessionOf(surface), state)
+  // Items 3 and 5 are the measured ones: the ranking, the table and the role split must use the
+  // node price; before this, only the meter line was priced and survey reported estimates.
+  assert.match(text, /3:t:4\.3k/)
+  assert.match(text, /5:a:1\.2k/)
+  assert.match(text, /tool=1\/4\.3k/)
+  const total = withPrices(surface, state).reduce(
+    (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),
+    0
+  )
+  const shown = total < 1000 ? String(Math.round(total)) : `${(total / 1000).toFixed(1)}k`
+  assert.match(text, new RegExp(`tok=${shown.replace('.', '\\.')}`))
+})
+
+test('resolveContextPath expands ~, keeps relative paths in the workspace, and scopes by session', () => {
+  assert.equal(
+    resolveContextPath('/w', '~/.dsh/fhcxt/context.json', 'abc', true),
+    `${homedir()}/.dsh/fhcxt/abc/context.json`
+  )
+  assert.equal(resolveContextPath('/w', '.fhcxt/context.json', 'abc', true), '/w/.fhcxt/abc/context.json')
+  assert.equal(resolveContextPath('/w', '.fhcxt/c-{sessionId}.json', 'abc', true), '/w/.fhcxt/c-abc.json')
+  assert.equal(resolveContextPath('/w', '/abs/context.json', 'abc', false), '/abs/context.json')
+  assert.equal(resolveContextPath('/w', '~/.dsh/context.json', 'abc', false), `${homedir()}/.dsh/context.json`)
+})

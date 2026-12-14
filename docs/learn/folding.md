@@ -1,0 +1,15 @@
+# Folding
+
+Folding a block run replaces it with one message: the summary. What survives is the minimum the next
+step needs — conclusions, `path:line` references, re-runnable commands, open work. The summary form
+is advisory (`next:` required, `open:` optional, named paths preferably verbatim in the folded text);
+a missing piece folds anyway and comes back as `Notes:` on the same status, because re-sending a
+summary costs more than the heuristic is worth.
+
+Two shapes only: fold to the end, or fold from the earliest tool-bearing block and keep a short tail.
+Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
+shallow fold comes back over the line next step and pays a second cache break.
+
+---
+
+[All concepts](index.md) · [Reference](../reference/index.md)

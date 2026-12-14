@@ -1,0 +1,38 @@
+# 依赖
+node_modules/
+
+# husky 生成的 hook 目录（core.hooksPath 指向它）
+.husky/_
+
+# 运行态：本地上下文镜像（默认在 ~/.dsh/fhcxt，config 里写相对路径时才落在仓库内）
+.fhcxt/
+
+# 日志
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 缓存与测试产物
+.cache/
+.eslintcache
+.prettiercache
+coverage/
+.nyc_output/
+
+# 打包产物
+*.tgz
+*.tar.gz
+
+# 密钥与本地配置
+.env
+.env.*
+*.local
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

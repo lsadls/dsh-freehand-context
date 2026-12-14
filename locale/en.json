@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Freehand context management",
+    "description": "Gives the model its own conversation as an editable context file, a notice line when curation is due, and an optional delegate that folds it. Registers one tool, `fhcxt` (survey, apply, and recall), and no persona: the mounting profile keeps the prompt. It writes ~/.dsh/fhcxt/<sessionId>/context.json and appends one user-role notice line on the steps that must curate or that report a status; with the delegation enabled it also sends one auxiliary model request per firing. Turning it off removes the file and the notices and leaves the conversation untouched."
+  }
+}

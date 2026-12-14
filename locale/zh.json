@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Freehand 上下文管理",
+    "description": "把会话本身交给模型当作可编辑的上下文文件，在需要整理时给出一行提示，并可委派一次折叠。只注册一个工具 `fhcxt`（survey / apply / recall），不新增 persona：prompt 仍由挂载的 profile 决定。它会写 ~/.dsh/fhcxt/<sessionId>/context.json，并在需要整理的步或带 status 的步追加一行 user 角色提示；开启委派时每次触发额外发一次辅助模型请求。关闭后文件与提示都不再产生，会话本身不受影响。"
+  }
+}
