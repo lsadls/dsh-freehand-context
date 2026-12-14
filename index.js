@@ -101,9 +101,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
                 description:
                   'Next: <remaining work> then the conclusion. Write it once, straight into this field: nothing checks its shape, so no draft and no re-read in thinking.'
               }
-            ],
-            minItems: 3,
-            maxItems: 3
+            ]
           }
         }
       },
