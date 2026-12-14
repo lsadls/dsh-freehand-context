@@ -173,6 +173,11 @@ breakdown }` without writing; `record(state, measurement)` adopts it.
 - `tailHint(view)` names the whole foldable span, `#1` through the last non-meter block, instead of the shortest suffix that reaches `aim`. Context is a summary chain: a block no fold swallowed stays in the request and is re-sent every step, so a suffix that only reaches the aim keeps the oldest evidence and buys one more meter line — the model did what the line said and was still over budget. `need` is gone from the signature and `foldNeed` is deleted; `(Xk re-sent)` still counts everything from the fold's start down, meter lines included. Tests pin the `#1` start and the absence of the old `#3-#3` suffix.
 - `pruneTools` and `pruneAt` are gone from the `fhcxt` tool, and nothing replaces them: compression is the model writing a fold summary, not a threshold shortening results it chose to keep. A kept tool result is a decision, and an automatic prune would be a second, unaudited edit path beside the fold — it also could not be undone, since `recall` reaches fold originals only. A result dropped _inside_ a fold is still replaced by `[pruned]` through `planEdits`. `apply` with an empty `folds` is refused with `folds is empty, so the call would change nothing`, and `survey` now says only that `folds` is ignored.
 - `AGENTS.md`'s `## Docs Index` lists every page path instead of the Learn and Reference index pages: one line per file with its read trigger, so an agent opens the page it needs without a navigation hop. `docs/quick-start/index.md` stays, being the only quick-start page; the Learn and Reference navigation pages remain the site's own entry points and are still linked from every page.
+- `cacheTailNote`'s note reads `; tail #a-#b (Xk) pre-filled uncached once after the edit` instead of
+  `; cache break leaves #a-#b (Xk) re-sent uncached`. `re-sent` said the live tail — the step's own
+  meter line, the `survey` that produced the plan, the `apply` call itself — was sent twice, and
+  `leaves` said the fold had left junk behind. Those blocks are the compression step in progress; the
+  only cost is their one uncached prefill, because the edit rewrites the cached prefix.
 
 ## [0.1.2] — 2026-12-03
 
