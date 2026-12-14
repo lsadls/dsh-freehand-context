@@ -169,6 +169,21 @@ test('the reminder line head is a reminder line, so it is never counted as evide
     true
   )
   assert.equal(isReminderItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
+  // The tag the plugin wraps its own message in: still a reminder line, and so is the untagged form an
+  // older surface carries.
+  assert.equal(
+    isReminderItem({
+      seq: 5,
+      role: 'user',
+      text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>'
+    }),
+    true
+  )
+  assert.equal(
+    isReminderItem({ seq: 6, role: 'user', text: '<fhcxt-reminder>\nfhcxt status: done\n</fhcxt-reminder>' }),
+    true
+  )
+  assert.equal(isReminderItem({ seq: 7, role: 'user', text: '<fhcxt-reminder>go</fhcxt-reminder>' }), false)
   assert.equal(isReminderItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
   assert.equal(isReminderItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
 })
@@ -701,13 +716,14 @@ test('the reminder names the tool and the span it asks for', () => {
   const first = reminderText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the reminder line does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, 'use fhcxt to compress now | over budget')
-  assert.doesNotMatch(first, /session_log|CURATE|reminder|file:|re-sent|aim:|hint:/)
+  assert.equal(first, '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>')
+  // `reminder` is not in the list any more: the wrapper tag is the one place the word belongs.
+  assert.doesNotMatch(first, /session_log|CURATE|file:|re-sent|aim:|hint:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
   same.reminder.tokens += 40000
   const again = reminderText({ state: same, options })
-  assert.match(again, /^use fhcxt to compress now \|/)
+  assert.match(again, /^<fhcxt-reminder>\nuse fhcxt to compress now \|/)
 })
 
 test('a recorded measurement is a number, and the reminder line fires from it', () => {
@@ -717,7 +733,10 @@ test('a recorded measurement is a number, and the reminder line fires from it', 
   record(state, { contextTokens: 120000 })
   assert.equal(state.reminder.tokens, 120000)
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.match(reminderText({ state, options }), /^use fhcxt to compress now \| over budget$/)
+  assert.match(
+    reminderText({ state, options }),
+    /^<fhcxt-reminder>\nuse fhcxt to compress now \| over budget\n<\/fhcxt-reminder>$/
+  )
   // A heuristic measurement is not a reason to nag: it is marked and stays silent.
   record(state, { contextTokens: 120000, estimated: true })
   assert.equal(reminderText({ state, options }), null)
@@ -731,7 +750,7 @@ test('a refusal the model has already read is announced once, not every step', (
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = state()
   first.status.set('context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey')
-  assert.match(reminderText({ state: first, options }), /^fhcxt status: context edit not applied/)
+  assert.match(reminderText({ state: first, options }), /^<fhcxt-reminder>\nfhcxt status: context edit not applied/)
   assert.equal(reminderText({ state: first, options }), null)
   first.status.set('context edit not applied: item 9 is not in your context')
   assert.match(reminderText({ state: first, options }), /item 9 is not in your context/)

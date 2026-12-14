@@ -44,7 +44,7 @@ import { CURATE_PURPOSE, DEFAULTS, resolveOptions } from './lib/options.js'
 import { clipRecall, foldIndex, renderRecallItem } from './lib/recall.js'
 import { createState } from './lib/state.js'
 import {
-  REMINDER_HEAD,
+  REMINDER_OPEN,
   blockRanges,
   buildItems,
   grouped,
@@ -62,7 +62,7 @@ export const name = 'freehand-context'
 
 /** Human/agent-facing description: the two actions share one tool, so each section names its own. */
 const FHCXT_DESCRIPTION = [
-  'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` reminder line: fold the blocks you have concluded.',
+  'Context compression is entirely your responsibility. Called for by the `use fhcxt to compress now` line the plugin injects in a `<fhcxt-reminder>` block: fold the blocks you have concluded.',
   'survey prints the block table: `#n firstSeq-lastSeq tok preview`, ` reminder` = re-injected reminder line, `context=`/`aim=` = the size the trigger fired at and the target, and the `hint:` fold spans as its last line.',
   'apply folds block runs into notes, committed immediately: the `hint:` line `survey` prints names the fold ranges. Refusal: `context edit not applied: <reason>`.',
   'Every concluded block belongs in a summary, whatever the cache break costs: an unfolded block stays in the request forever.'
@@ -548,7 +548,7 @@ export function apply(ctx, config = {}) {
       // The reminder asked for curation: do it here instead of asking the model to edit the file. The
       // request this step is about to send still carries the pre-edit surface, so the reminder line reports
       // what happened rather than pretending the step already saw the shorter context.
-      if (options.curateDelegation === true && text !== null && text.startsWith(REMINDER_HEAD)) {
+      if (options.curateDelegation === true && text !== null && text.startsWith(REMINDER_OPEN)) {
         const delegated = await curate(session, state)
         debug(
           delegated.rejected !== undefined

@@ -127,7 +127,7 @@ The condition that makes a **Reminder line** appear. Two named ones, and they as
 _Avoid_: condition, rule
 
 **Budget**:
-The context size above which the **Trigger** fires as `over budget:`.
+The context size above which the **Trigger** fires as `over budget`.
 _Avoid_: line, limit, cap, threshold
 
 **Growth threshold**:
@@ -136,12 +136,12 @@ in use has to survive that **Fold**.
 _Avoid_: delta, drift, slope
 
 **Aim**:
-The size a **Curation** should reach, printed on the **Reminder line**. Without it a model folds
-until the **Budget** is behind it and stops.
+The size a **Curation** should reach, printed by the **Survey**. Without it a model folds until the
+**Budget** is behind it and stops.
 _Avoid_: target, goal, floor
 
 **Fold shape**:
-The **Runs** a **Reminder line** names in its `hint:` field: every foldable **Block**, first to last.
+The **Runs** the **Survey** names in its `hint:` field: every foldable **Block**, first to last.
 _Avoid_: hint, suggestion, recommendation
 
 **Survey**:

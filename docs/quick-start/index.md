@@ -52,7 +52,9 @@ ls ~/.dsh/fhcxt/<sessionId>/context.json
 Once the surface crosses `curateAtContext`, a step carries a user-role reminder line instead:
 
 ```text
+<fhcxt-reminder>
 use fhcxt to compress now | over budget
+</fhcxt-reminder>
 ```
 
 No file means the entry is not mounted: the patch failed silently, so check the **stderr** of

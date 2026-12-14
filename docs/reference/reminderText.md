@@ -1,8 +1,10 @@
 # reminderText
 
 `reminderText({ state, options, reuse = false }) → string | null`. Renders the reminder line for this step, or
-`null` when there is nothing to say. A firing step opens with `use fhcxt to compress now` and then
-names the trigger (`over budget`, `growth only: +N`). The size, the aim and the `hint:` spans are not
+`null` when there is nothing to say. The message is wrapped in `<fhcxt-reminder>` / `</fhcxt-reminder>`
+on their own lines, because it is injected as a `user` turn and nothing else on the surface marks it as
+the plugin's. A firing step opens with `use fhcxt to compress now` and then names the trigger
+(`over budget`, `growth only: +N`). The size, the aim and the `hint:` spans are not
 part of the line: `survey` prints `context=`/`aim=` and ends with the spans, so everything the `survey`
 action prints is left out rather than duplicated on every curating step. The tool's own schema carries
 the arguments — including the one-apply batching rule — so the reminder line names none of them. Before

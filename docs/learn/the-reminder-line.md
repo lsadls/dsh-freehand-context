@@ -8,8 +8,16 @@ It is written as an instruction, because it arrives as a user turn: a tool name 
 status line or a "reminder" is read as housekeeping and ignored.
 
 ```text
+<fhcxt-reminder>
 use fhcxt to compress now | over budget
+</fhcxt-reminder>
 ```
+
+The tag is what tells the model the message is not the user's. Role alone does not: the line is
+injected as a `user` turn, so an untagged one reads as something the user asked for and outranks the
+system prompt in the model's priority order — the plugin's "fold now" then comes back quoted as a user
+requirement. The wrapper costs one line per firing step and is never inside a block, so it cannot be a
+fold endpoint either.
 
 | Segment                           | What it carries                                                                                                                                             |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
