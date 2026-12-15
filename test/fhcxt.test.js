@@ -29,6 +29,7 @@ import {
   contextBreakdown,
   withPrices
 } from '../index.js'
+import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
 import { createCuration, record } from '../lib/curation.js'
@@ -276,18 +277,13 @@ test('plugin summaries are editable history, while missing sourceKind means a re
 })
 
 test('a delegated plan that folds a user block is refused and the prompt states the keep rule', () => {
-  const ranges = blockRanges(surface)
-  const crossing = parseCurationPlan(
-    JSON.stringify({ folds: [{ from: 1, to: 2, summary: 'next: x' }] }),
-    surface,
-    ranges
-  )
+  const crossing = parseCurationPlan(JSON.stringify({ folds: [{ from: 1, to: 2, summary: 'next: x' }] }), surface)
   assert.match(crossing.reject, /covers user message item 1/)
   assert.match(crossing.reject, /Split the fold around that block/)
-  const valid = parseCurationPlan(JSON.stringify({ folds: [{ from: 2, to: 2, summary: 'next: x' }] }), surface, ranges)
+  const valid = parseCurationPlan(JSON.stringify({ folds: [{ from: 2, to: 2, summary: 'next: x' }] }), surface)
   assert.equal(valid.reject, undefined)
   assert.equal(valid.folds.length, 1)
-  const prompt = curationPrompt(surface, {}, ranges)
+  const prompt = curationPrompt(surface, {})
   assert.match(prompt, /every user message stays verbatim and in order/)
   assert.match(prompt, /never include a user block in a fold range/)
 })
@@ -723,6 +719,35 @@ test('a stale refusal names how far each folded span moved the numbering', async
   assert.equal(state.foldedTable, null)
 })
 
+test('a file edit clears the renumbering guard an apply left behind', async () => {
+  // The guard blames "the previous apply", so a committed file edit — which renumbers the table just
+  // the same — has to clear it, or the next apply is refused for a shift that no longer describes the
+  // surface it is resolving against.
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  state.foldedTable = { blocks: 5, spans: [[2, 4]] }
+  const view = buildItems(session, 0)
+  state.surface.view = view
+  const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'x' }])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'file')
+  assert.equal(result.ok, true)
+  assert.equal(state.foldedTable, null)
+})
+
 test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
   // `foldsToItems` keys runs by surface index, so numbers from before a fold resolve against whatever
   // moved up — the reply still says `applied:` and the evidence the model meant to keep is gone.
@@ -1060,6 +1085,38 @@ test('tailHint trims an empty block from a run endpoint but keeps one inside the
   assert.equal(tailHint(middle), 'hint:folds=[[1,3,"<summary>"]]')
 })
 
+test('tailHint names only spans the validator accepts', () => {
+  // The step in flight: the model is calling this very tool, so its assistant item carries a call whose
+  // result is not in the surface yet. Every span containing that block is pairing-illegal, so it splits
+  // the run; a hint naming it would be refused by the validator it exists to satisfy.
+  const inFlight = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'assistant', text: 'now surveying', toolCalls: [call('c2')] }
+  ]
+  assert.equal(tailHint(inFlight), 'hint:folds=[[1,1,"<summary>"]]')
+  const views = [
+    inFlight,
+    surface,
+    instructionsView,
+    [
+      { seq: 1, role: 'user', text: 'a'.repeat(400) },
+      { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
+      { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+      { seq: 4, role: 'assistant', text: 'tail', toolCalls: [call('c2')] },
+      { seq: 5, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
+    ]
+  ]
+  for (const view of views) {
+    const hint = tailHint(view)
+    if (hint === '') continue
+    const table = blocks(view)
+    for (const [from, to] of JSON.parse(hint.slice('hint:folds='.length))) {
+      assert.equal(foldRangeProblem(table, from, to), undefined, `${hint} names an illegal span`)
+    }
+  }
+})
+
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
   const wrapped = {
     getProjections: () => ({
@@ -1162,15 +1219,10 @@ test('the instruction snapshot in force is neither folded nor rewritten', () => 
 })
 
 test('a delegated plan and the tool apply both refuse the instruction snapshot in force', () => {
-  const ranges = blockRanges(instructionsView)
-  const plan = parseCurationPlan(
-    JSON.stringify({ folds: [{ from: 4, to: 4, summary: 'next: x' }] }),
-    instructionsView,
-    ranges
-  )
+  const plan = parseCurationPlan(JSON.stringify({ folds: [{ from: 4, to: 4, summary: 'next: x' }] }), instructionsView)
   assert.match(plan.reject, /covers item 4, the workspace instructions in force/)
   // The delegate cannot see the validator, so the listing carries the mark it has to respect.
-  const prompt = curationPrompt(instructionsView, {}, ranges)
+  const prompt = curationPrompt(instructionsView, {})
   assert.match(prompt, /^#4 user instructions /m)
 })
 

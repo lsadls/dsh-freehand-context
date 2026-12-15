@@ -1,6 +1,6 @@
 # tailHint
 
-`tailHint(view) → string`. `hint:folds=[[a,b,"<summary>"],...]`, one entry per run when real user
+`tailHint(view, table?) → string`. `hint:folds=[[a,b,"<summary>"],...]`, one entry per run when real user
 messages split the surface: each run names its first block through its last foldable block, and the
 array is the `folds` argument `apply` takes, so a caller replaces the placeholder summaries and sends
 it without deriving a boundary. Context is a summary chain,
@@ -21,6 +21,11 @@ stay inside a run. An empty block — one whose items carry no text, the `empty`
 trimmed the same way: it is the step in flight (an assistant message with reasoning and a tool call
 but no text), so a fold over it can only produce a placeholder summary. Between two foldable blocks it
 stays inside the span. [`blockIsEmpty`](blockIsEmpty.md) is the shared predicate.
+
+A block that is illegal on its own splits the runs as well, judged by the same `foldRangeProblem` the
+`apply` path runs: the step in flight when its assistant item carries text — the model calling `fhcxt`
+itself, whose call has no result in the surface yet — makes every span containing it pairing-illegal.
+Every span the hint names is therefore a span `apply` accepts.
 
 ---
 

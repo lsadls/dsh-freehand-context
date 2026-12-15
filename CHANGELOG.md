@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- `tailHint` names only spans `apply` accepts: a run now breaks on the same per-block `foldRangeProblem` the apply path runs, so an in-flight assistant message whose tool call has no result in the surface (the step that is calling the tool) no longer sits inside a hinted span the validator refuses for splitting a call from its result.
+- `foldRangeProblem` has one judgement again: it maps the item index `spanProblem` reports onto a block number instead of re-running the authority and user checks itself, and `spanProblem` returns `{ kind, seq, index }` or `{ kind: 'pairing', detail }`.
+- `curationPrompt(view, options)` and `parseCurationPlan(text, view)` drop their `ranges` parameter: both build one `blocks(view)` table and the parser resolves bounds, span indices and legality against it, judging a fold once — instruction snapshot, user message, no tool item, then pairing — instead of twice through two numberings.
+- A committed edit clears the renumbering guard: `adopt()` calls `clearFoldedTable(state)`, so a file edit or a delegated fold after an `apply` no longer leaves a refusal describing a table that no longer exists.
+- `apply` separates a backwards fold from an out-of-range one: `is backwards; give the lower block number first` versus `is outside the block table (1..N)`.
 - A reminder line folds like any other block: the endpoint exemption is gone from `foldRangeProblem`, the delegated prompt and the tool refusal, because the line is re-injected every step and folding it away costs nothing. `tailHint` no longer trims reminder blocks from a run's endpoints, and `survey` drops `not foldable` from the reminder count.
 - The `survey` hint is the `folds` argument `apply` takes: `hint:folds=[[from,to,"<summary>"],...]`, pasted with only the placeholder summaries replaced, so no boundary is derived from the table.
 - `apply` names every problem in the batch in one refusal (bounds, empty summary, user message, instruction snapshot, pairing, overlap), with the table size, so a retry does not spend a round trip per problem.
