@@ -6,7 +6,7 @@ tag: host-side readers identify it by `source.kind === "fhcxt-survey"`, and the 
 `Call fhcxt apply at next step` identifies it on the surface (`SURVEY_LINE` still accepts the legacy
 head `use fhcxt to compress now` and a legacy leading tag on lines already on older surfaces). A firing step opens with `Call fhcxt apply at next step` and then names the trigger
 (`over budget`, `growth only: +N`). The size, the aim and the `hint:` spans are not
-part of the line: `survey` prints `context=`/`aim=` and ends with the spans, so everything the `survey`
+part of the line: `survey` prints `request=` (or `context=` before any usage) and `aim=` and ends with the spans, so everything the `survey`
 action prints is left out rather than duplicated on every curating step. The tool's own schema carries
 the arguments — including the one-apply batching rule — so the survey line names none of them. Before
 rendering, `state.surface.view` is priced with `withPrices(..., state.survey)`, which is what

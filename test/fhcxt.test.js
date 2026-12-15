@@ -736,13 +736,39 @@ test('survey carries the size and the aim, so the survey line names only the tri
   assert.doesNotMatch(renderSurvey({ session: sessionOf(view), state: quiet, options: { maxItemChars: 0 } }), /aim=/)
 })
 
-test('survey names the block count beside the item count', () => {
-  // `items=` counts surface items with survey lines removed while block numbers include them, so the
-  // two numbers differ; a model reading `items=` as the block count folds one block too far.
+test('survey prints the block count and no item count', () => {
+  // `items=` counted surface items with survey lines removed while block numbers include them, so the
+  // two numbers differ; a model reading `items=` as the block count folds one block too far. The block
+  // count alone is the numbering basis, so the item count is not printed at all.
   const lines = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } }).split(
     '\n'
   )
-  assert.match(lines[0], /^items=5 blocks=4 tok=/)
+  assert.match(lines[0], /^blocks=4 tok=/)
+  assert.doesNotMatch(lines[0], /items=/)
+})
+
+test('survey prints one size line: the provider request wins over the estimate, and aim rides on it', () => {
+  // `state.survey.tokens` is the provider figure plus a chars/3.6 guess at the messages the step is
+  // about to admit, so printing both read as `request=27k` beside a larger `context=28k`.
+  const view = [{ seq: 1, role: 'assistant', text: 'a'.repeat(400) }]
+  const state = freshState({ tokens: 28000 })
+  state.surface.lastStepInput = 27000
+  state.survey.verdict = { reasons: ['over budget'], atHit: true, aim: 500 }
+  const text = renderSurvey({ session: sessionOf(view), state, options: { maxItemChars: 0 } })
+  assert.match(text, /^request=27k aim=500$/m)
+  assert.doesNotMatch(text, /^context=/m)
+})
+
+test('survey counts plugin notes as note, not as user', () => {
+  // Counting both as `user` read as untouchable messages where only the person's were: a fold note is
+  // user-role but editable history, so the role split uses the same split the block marks print.
+  const view = [
+    { seq: 1, role: 'user', text: 'task' },
+    { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
+    { seq: 3, role: 'assistant', text: 'answer' }
+  ]
+  const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
+  assert.match(text, /^assistant=1\/\S+ \| note=1\/\S+ \| user=1\/\S+$/m)
 })
 
 test('survey marks real user messages, plugin notes, survey and empty blocks in the table', () => {
@@ -1702,7 +1728,7 @@ test('a firing survey line carries the survey table after the trigger, and a sil
   const text = firing[0].data.content[0].text
   assert.equal(firing[0].data.source.kind, 'fhcxt-survey')
   assert.match(text, /^Call fhcxt apply at next step \| over budget\n/)
-  assert.match(text, /\nitems=\d+ blocks=\d+/)
+  assert.match(text, /\nblocks=\d+ tok=/)
   assert.match(text, /\nhint:folds=/)
 
   // Silence: no trigger and no status, so the step appends nothing and pays for no table.

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The survey header carries each fact once: `items=` is dropped (`blocks=` is the numbering basis and a
+  second count beside it read as a second block count), the role split counts a plugin note as `note`
+  instead of `user` (a live table read `user=58` where 24 were the person's, 33 the plugin's own
+  summaries and 1 the instructions snapshot), and `request=`/`context=` merge into one size line — the
+  provider's `state.surface.lastStepInput` when measured, else `state.survey.tokens`, which adds a
+  chars/3.6 guess at the incoming messages — so a table no longer prints `request=27k` beside a larger
+  `context=28k`; `aim=` rides on whichever line prints. `fixed=system … + tools …` stays, with its
+  comment corrected: it is the harness's fixed cost, not an accounting identity with `tok=`. Rendered in
+  `lib/survey.js`; `docs/reference/renderSurvey.md`, `docs/reference/surveyText.md`,
+  `docs/learn/the-survey-line.md` and the `survey` action description in `lib/tool.js` updated.
+
 - `tailHint` and the delegated listing no longer name a folded block — the note a committed fold or a retired snapshot left, a user-role item whose `sourceKind` is not `user` — as a fold target. Folding such a note on its own bought a second-generation summary of a summary: the survey table at seq 1746 offered 22 ranges covering 47,083 tok, 23 of whose 64 blocks were notes worth 4,420 tok in total. `blocks(view)` reports the block's `folded` mark through the new `isPluginNote` predicate (`lib/surface.js`), the same one `survey` uses for its `note` mark; the first attempt keyed the mark on the mirror's `replaces` field, which a surface item never carries, so a live survey still listed every note as an endpoint. `tailHint` trims a folded block from the run endpoints the way it trims `empty` and `survey` blocks, `curationPrompt` marks the block `note` and tells the delegate never to fold one alone, and a note that sits between two foldable blocks still stays inside the span and leaves the request when that fold lands. `docs/learn/folding.md` drops the old "a summary may be folded into a newer summary" rule, and `docs/reference/tailHint.md`, `docs/reference/curationPrompt.md` state the new one.
 
 - `cacheTailNote` is gone, with its note `; tail #a-#b (Xk) pre-filled uncached once after the edit` on committed `apply` and delegated replies: it counted only the blocks below the _last_ folded block, while a prefix cache breaks at the _first_ one, so the figure it reported was wrong whenever a plan folded more than one span (measured: 9,138 uncached prefill against a claimed 3.2k). No cache figure replaces it — the prefix rule is already stated in `docs/learn/folding.md`. The export is dropped (`index.js` public names 25 → 24), `lib/blocks.js` loses the function and its `short` import, `lib/curation.js` drops both call sites, `docs/reference/cacheTailNote.md` is deleted, and `GLOSSARY.md` loses the **Tail** entry it defined.

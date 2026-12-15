@@ -9,7 +9,7 @@ status line or a bare "survey" is read as housekeeping and ignored.
 
 ```text
 Call fhcxt apply at next step | over budget
-items=… blocks=… tok=…
+blocks=… tok=…
 …
 hint:folds=[[from,to,"<summary>"],…]
 ```
@@ -25,7 +25,7 @@ model's priority order — the plugin's "fold now" then comes back quoted as a u
 | Segment                           | What it carries                                                                                                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Call fhcxt apply at next step`   | the call itself, named with its action. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale |
-| `over budget` / `growth only: +N` | which trigger fired. The absolute size and the target are in the `survey` table (`context=`, `aim=`), so the line does not carry a second copy of them                             |
+| `over budget` / `growth only: +N` | which trigger fired. The absolute size and the target are in the `survey` table (`request=` or `context=`, and `aim=`), so the line does not carry a second copy of them           |
 | `delegated: …`                    | what the plugin did about the fold it issued                                                                                                                                       |
 | `fhcxt status: …`                 | a refusal, a file edit's `before -> after` pair, or a delegated fold's outcome, announced once; a tool `apply` reports its own pair in the reply, so it adds no line               |
 

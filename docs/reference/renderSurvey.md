@@ -1,15 +1,19 @@
 # renderSurvey
 
 `renderSurvey({ session, state, options = DEFAULTS, preview = 24 }) → string`. The block table plus the
-size summary, each fact once: `items=`, `blocks=`, `tok=`, the survey count (`surveys=`) with its size and
-token totals by role, `request=` when the surface measured one, `context=` (the size the trigger fired at) with `aim=` (the target it implies) whenever `state.survey.tokens` is set and the step computed a verdict, and
-the `fixed=system … + tools …` split when `state.survey.breakdown` is set. Then one line per block —
+size summary, each fact once: `blocks=` and `tok=` (no `items=`: the block count is the numbering basis,
+and an item count beside it read as a second block count), the survey count (`surveys=`) with its size,
+token totals by role with plugin notes counted as `note` rather than `user`, one size line — `request=`
+(the provider's figure, `state.surface.lastStepInput`) when the surface measured one, else `context=`
+(`state.survey.tokens`, the same figure plus a chars/3.6 guess) — carrying `aim=` (the target the verdict
+implies) when the step computed one, and the `fixed=system … + tools …` split when
+`state.survey.breakdown` is set. Then one line per block —
 `#n firstSeq-lastSeq tok preview` — with ` survey`, ` note` (a plugin note, the only item of its block),
 ` user` (a real utterance, which a fold must go around), ` instructions` (the workspace instructions in
 force, neither folded nor rewritten) or ` empty` as its marker. A plugin note folds like any other
 block, which is why it is `note` and not `user`.
 
-The survey line names the trigger alone, so `context=`/`aim=` is where a curating step reads the two
+The survey line names the trigger alone, so `request=`/`aim=` (or `context=`/`aim=` before any usage) is where a curating step reads the two
 numbers. The last line is the `hint:` field `tailHint` renders (`hint:folds=[[a,b,"<summary>"],...]`,
 omitted when nothing is foldable) — the `folds` argument `apply` takes, so it is pasted with only the
 placeholder summaries replaced. It is on hand whenever the survey is read, including a compression the
