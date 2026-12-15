@@ -194,6 +194,7 @@ export {
   itemTokens,
   pricedToken,
   resolveContextPath,
+  surfaceTokens,
   withPrices
 } from './lib/surface.js'
 export { createFhcxtTool } from './lib/tool.js'

@@ -23,4 +23,7 @@ spent on anything else pays another cache break for a table that goes stale mean
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
 the reply is the only place the model reads the outcome, so no survey line repeats it. `before` is the
 provider's count for the request that carried the pre-edit surface; the edited surface has not been sent
-yet, so `after` is the token meter's post-edit request pressure instead of a usage report.
+yet, so `after` is that anchor scaled by the calibrated surface ratio — `before ×
+surfaceTokens(post) / surfaceTokens(pre)`, see [`surfaceTokens`](../reference/surfaceTokens.md). The
+token meter's chars/4 heuristic undercounts ASCII and answered 27,801 where the next request reported
+8,695 after a large CJK fold.

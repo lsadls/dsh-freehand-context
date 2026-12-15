@@ -26,8 +26,10 @@ the table) has been read; the refusal carries the table's current size.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request
-carrying the pre-edit surface and `after` is the token meter's post-edit request pressure, since the
-edited surface has not been sent yet. No survey line repeats the change count or the pair.
+carrying the pre-edit surface and `after` scales that anchor by the calibrated surface ratio
+([`surfaceTokens`](surfaceTokens.md)): `before × surfaceTokens(post) / surfaceTokens(pre)`. The edited
+surface has not been sent yet, and the token meter's heuristic would leave ~19k phantom tokens after a
+large CJK fold. No survey line repeats the change count or the pair.
 
 `recall` with no arguments lists every fold in the session log newest first (`fold N: seqs A-B (n items, X tok)`), where `N` is the replacement event's seq. It reads the log only: the original texts are never deleted, so undo costs a read, not a re-run, and needs no files on disk.
 

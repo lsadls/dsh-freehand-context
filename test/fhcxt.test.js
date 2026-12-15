@@ -18,6 +18,7 @@ import {
   planEdits,
   approxTokens,
   itemTokens,
+  surfaceTokens,
   isSurveyItem,
   tailHint,
   renderSurvey,
@@ -1147,7 +1148,9 @@ test('a tool `apply` reports its own before -> after, and no survey line repeats
   const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
   assert.equal(result.ok, true)
   // The reply itself carries both numbers: the survey line would be a second copy of them.
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
+  // `after` is the calibrated ratio on the provider anchor: the folded 2000-char result shrinks the
+  // surface model from 564.2 to 4.76, so 66,238 × 4.76/564.2 = 559.
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 559 context tokens.')
   assert.equal(state.status.fresh, false)
   // The usage report that measures the edited surface records the size but publishes no status line.
   assert.deepEqual(state.status.resolveEdit(11960), { text: null })
@@ -1156,7 +1159,10 @@ test('a tool `apply` reports its own before -> after, and no survey line repeats
   assert.equal(surveyText({ state, options }), null)
 })
 
-test('the apply reply prices `after` with the token meter request pressure, not the surface-only size', async () => {
+test('the apply reply prices `after` by the calibrated surface ratio, not the token meter heuristic', async () => {
+  // The harness meter prices ASCII at 4 chars per token, so a large fold reported a post-edit size
+  // ~19k tokens above what the provider then charged (27,801 reported, 8,695 real). The meter's
+  // numbers must not reach the reply while the ratio is computable.
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
   const session = mutableSession(surface)
   const state = createState({
@@ -1176,7 +1182,48 @@ test('the apply reply prices `after` with the token meter request pressure, not 
   const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
   const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
   assert.equal(result.ok, true)
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 559 context tokens.')
+})
+
+test('surfaceTokens prices ASCII at 0.28 and CJK at 1, tool-call arguments included', () => {
+  assert.equal(surfaceTokens([]), 0)
+  assert.equal(surfaceTokens([{ text: 'abcd'.repeat(25) }]), 100 * 0.28)
+  assert.equal(surfaceTokens([{ text: '中'.repeat(100) }]), 100)
+  // A bash call's command line lives in `toolCalls.arguments`, not in `text`.
+  const callHeavy = [{ text: '', toolCalls: [{ name: 'rg', arguments: 'x'.repeat(1000) }] }]
+  assert.ok(surfaceTokens(callHeavy) > surfaceTokens([{ text: '' }]), 'arguments must be priced')
+})
+
+test('a large CJK fold leaves no phantom tokens: `after` tracks the provider, not the heuristic', async () => {
+  // The suno session: pre-edit surface 145,441 ASCII + 9,816 wide, post-edit 12,451 ASCII + 3,375
+  // wide, provider anchor 65,107, real next request 8,695. The meter's heuristic answered 27,801.
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const big = 'a'.repeat(140000) + '中'.repeat(9000)
+  const kept = 'a'.repeat(12000) + '中'.repeat(3000)
+  const session = mutableSession([
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: big },
+    { seq: 3, role: 'user', text: 'later' }
+  ])
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: {
+      measure: () => ({ totalTokens: 27801, surfaceTokens: 27801 }),
+      contextPressure: () => ({ contextWindow: 128000 })
+    },
+    sessionProjections: null,
+    seq: 0
+  })
+  state.surface.lastStepInput = 65107
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({ options: { maxItemChars: 0 }, debug: () => {}, write, estimate })
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [{ start: 1, end: 1, from: 2, to: 2, fromBlock: 1, toBlock: 1, summary: kept }])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  const after = Number(state.status.text.match(/-> ([\d,]+) context tokens/)[1].replace(/,/g, ''))
+  assert.ok(Math.abs(after - 8695) / 8695 < 0.03, `after ${after} must be within 3% of the 8,695 provider count`)
 })
 
 test('a file edit still announces its before -> after in the survey line', () => {
