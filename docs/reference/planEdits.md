@@ -22,9 +22,11 @@ is in force: every earlier copy is folded into a range of its own, whether or no
 because an old copy can never be needed again. Nothing is retired until the newest copy of that kind is
 inside `knownSeqs` — before that, the old copy is what the model is working under. Of the newest copy,
 a skill invocation is retired too but leaves its name and one-line description (`skill: <name> — <the
-first paragraph of its instructions>`, or `skill: <name>` when the text carries none, or the whole
-snapshot when the host stamped no name); the workspace instructions and a runtime-context block stay
-whole. A span or an in-place rewrite covering the instructions in force is refused.
+first sentence under its heading>`, capped at 160 characters, or `skill: <name>` when the text carries
+none, or the whole snapshot when the host stamped no name); the workspace instructions and a
+runtime-context block stay whole. A span or an in-place rewrite covering the instructions in force is
+refused; an in-place rewrite of a snapshot being retired is skipped, because its range replaces the
+whole block and the same seq would be written twice.
 
 A `{seq}` entry that merely keeps an item outside `knownSeqs` is a no-op and is accepted — the id
 cannot be dropped anyway, so refusing it would cost the whole edit for nothing. Rewriting such an

@@ -1198,6 +1198,45 @@ test('every snapshot kind keeps its newest copy, and a skill keeps its name and 
   )
 })
 
+test('a snapshot being retired is not rewritten in place', () => {
+  // The auto range replaces the whole block, so an in-place edit would write the same seq twice and
+  // the model's text would be overwritten anyway.
+  const plan = planEdits({
+    view: instructionsView,
+    document: { items: [{ seq: 1, text: 'shortened' }, { seq: 2 }, { seq: 3 }, { seq: 4 }, { seq: 5 }] },
+    knownSeqs: instructionsKnown
+  })
+  assert.equal(plan.reject, undefined)
+  assert.deepEqual(plan.edits, [])
+  assert.deepEqual(
+    plan.ranges.map(range => [range.startSeq, range.endSeq, range.auto === true]),
+    [[1, 1, true]]
+  )
+})
+
+test('a skill description is the first sentence under its heading, capped', () => {
+  const skillNote = text => {
+    const view = [
+      { seq: 1, role: 'user', text, sourceKind: 'skill-invocation', skillName: 'x' },
+      { seq: 2, role: 'assistant', text: 'after' }
+    ]
+    const plan = planEdits({
+      view,
+      document: { items: [{ seq: 1 }, { seq: 2 }] },
+      knownSeqs: new Set([1, 2])
+    })
+    return plan.ranges[0].text
+  }
+  // Without `<skill_instructions>` the resources block and the markup lines are dropped, not quoted.
+  const resourcesOnly =
+    '<skill_content name="x">\n<skill_resources>\nBase directory for this skill: /a/b\n</skill_resources>\n# Title\n\nResolve the vocabulary first. Then more.\n</skill_content>'
+  assert.equal(skillNote(resourcesOnly), 'skill: x — Resolve the vocabulary first.')
+  // A note stays in the request for the rest of the session, so a paragraph without a stop is cut.
+  const note = skillNote(`# T\n\n${'A very long sentence without a stop '.repeat(20)}\n`)
+  assert.equal(note.length, 'skill: x — '.length + 160)
+  assert.ok(note.endsWith('…'))
+})
+
 test('a retired snapshot leaves the plugin`s own line, a skill its name', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
   const session = mutableSession(snapshotView)
