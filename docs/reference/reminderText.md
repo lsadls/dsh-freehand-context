@@ -18,8 +18,10 @@ probe's verdict is otherwise reused, so a second rendering cannot re-arm the rep
 `state.status.fresh` makes the line carry `state.status.line()`. Refusal statuses (`context edit not
 applied:`, `curate delegation rejected the plan:`) are printed only when they differ from
 `state.status.refusal`, which the line sets and `write()` clears through `status.reset()`: resending
-the same bad edit is silent, while a different refusal, a refusal after a real edit, and every applied
-status still print.
+the same bad edit is silent, while a different refusal and a refusal after a real edit still print.
+A tool `apply` carries its change count and `before -> after` pair in the reply, so
+`status.resolveEdit` publishes no status line for it; a file edit's pair and a delegated fold's
+outcome still print.
 
 ---
 

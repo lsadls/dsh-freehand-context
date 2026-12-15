@@ -4,7 +4,8 @@
 terse block listing (number, role, size, preview, call/result pairing) plus the fold rules. The keep
 rule is explicit: every user message stays verbatim and in order, so a user block never enters a fold
 range, and a block marked `instructions` is the workspace instructions in force, which is refused the
-same way; a block marked `reminder` is a re-injected reminder line that folds like any other block.
+same way; a block marked `reminder` is a re-injected reminder line the plugin retires by itself, so
+it stays out of every range.
 The listing numbers blocks from `blocks(view)`, the same table `parseCurationPlan` resolves the reply
 against, so no second numbering exists to disagree with it.
 The rules are stated in full in the prompt itself — the auxiliary model never sees this

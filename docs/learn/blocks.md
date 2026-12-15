@@ -1,8 +1,12 @@
 # Blocks
 
 Curation reasons in **blocks**, not items: an assistant tool call plus every result answering it is
-one block, because a span may not separate them. Reminder lines are blocks too and fold like any
-other: they are re-injected every step, so folding one away costs nothing and needs no exemption. A plugin note is a block
+one block, because a span may not separate them. Reminder lines are blocks too, but the plugin
+retires them itself: `planEdits` drops every reminder the model has already read, whether or not the
+document kept it, because the line is re-injected every step and an old copy can never be needed
+again. `tailHint` therefore trims a reminder block from a run's endpoints — an entry spent on one
+buys a summary of a line that is already gone — and a reminder sitting between two foldable blocks
+stays inside the span and is swallowed for free. A plugin note is a block
 as well and folds like any other: the table marks it ` note`, never ` user`, because `user` marks the
 user utterances a fold has to go around, and a note is editable history. `fhcxt` numbers blocks in
 table order; the delegated prompt and the survey table use the same numbers, so a plan that reads

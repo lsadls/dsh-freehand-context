@@ -32,7 +32,7 @@ import {
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
-import { createCuration, record } from '../lib/curation.js'
+import { createCuration, estimate, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
 
 const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
@@ -422,9 +422,9 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
   assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
 })
 
-test('a reminder block folds like any other block, and refusals name the table size', async () => {
-  // A reminder line is re-injected every step, so folding it away is legal and cheap: it needs no
-  // endpoint exemption. A refusal still carries the table's size: the retry cannot spend a survey
+test('a reminder block may be named in a fold, and refusals name the table size', async () => {
+  // A reminder line is re-injected every step and `planEdits` retires it on its own, so naming one
+  // is legal though unnecessary. A refusal still carries the table's size: the retry cannot spend a survey
   // round trip on learning it, because that survey is itself two new blocks.
   const withReminder = [
     { seq: 1, role: 'user', text: 'go' },
@@ -572,7 +572,15 @@ test('an executing call is allowed even when a reminder line follows it', () => 
     knownSeqs: new Set([1, 2, 3, 4])
   })
   assert.equal(plan.reject, undefined)
-  assert.equal(plan.ranges.length, 1)
+  // The reminder line after the call is retired on a range of its own, so the fold the model asked
+  // for is the only `freehand-prune` one.
+  assert.deepEqual(
+    plan.ranges.map(range => [range.startSeq, range.endSeq, range.auto]),
+    [
+      [1, 2, undefined],
+      [4, 4, 'reminder']
+    ]
+  )
 })
 
 test('tailHint names the foldable span without a cache figure', () => {
@@ -583,8 +591,85 @@ test('tailHint names the foldable span without a cache figure', () => {
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
   ]
-  // A reminder line folds like any other block, so the run reaches it too.
-  assert.equal(tailHint(withReminder), 'hint:folds=[[1,2,"<summary>"]]')
+  // A reminder block is never an endpoint: the plugin retires it on its own, so naming it in the hint
+  // would spend a fold entry on a line that is already gone. It stays inside the run instead.
+  assert.equal(tailHint(withReminder), 'hint:folds=[[1,1,"<summary>"]]')
+})
+
+test('tailHint names no reminder block even when the reminder ends the table', () => {
+  // The reminder the model is answering sits after the user message that split the table: without the
+  // trim the hint would be `[[2,3]]`, a fold whose only gain is the reminder line the plugin drops.
+  const view = [
+    { seq: 1, role: 'user', text: 'do the thing' },
+    { seq: 2, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 4, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
+  ]
+  assert.equal(tailHint(view), 'hint:folds=[[2,2,"<summary>"]]')
+  // A run that holds nothing but reminder lines has no fold to name at all.
+  assert.equal(tailHint([{ seq: 1, role: 'user', text: 'fhcxt status: context edit applied: 1 change' }]), '')
+})
+
+test('planEdits retires a reminder line the model never mentioned', () => {
+  // A reminder line is the plugin's own and is re-injected every step, so the plugin drops it instead
+  // of asking the model to fold it: the retirement is automatic, the note says what it retired, and a
+  // model that keeps or rewrites the line cannot keep it alive.
+  const view = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
+  ]
+  const knownSeqs = new Set([1, 2, 3])
+  const untouched = planEdits({ view, document: { items: [{ seq: 1 }, { seq: 2 }] }, knownSeqs })
+  assert.equal(untouched.reject, undefined)
+  assert.equal(untouched.ranges.length, 1)
+  assert.deepEqual(untouched.ranges[0].seqs, [3])
+  assert.equal(untouched.ranges[0].auto, 'reminder')
+  assert.equal(untouched.ranges[0].text, '')
+  const rewritten = planEdits({
+    view,
+    document: { items: [{ seq: 1 }, { seq: 2 }, { seq: 3, text: 'keep this reminder' }] },
+    knownSeqs
+  })
+  assert.equal(rewritten.reject, undefined)
+  assert.deepEqual(rewritten.ranges[0].seqs, [3])
+  assert.equal(rewritten.ranges[0].text, '')
+})
+
+test('a retired reminder line is committed as the plugin`s own collapse', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession([
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
+  ])
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const result = await adopt(session, state, JSON.stringify({ items: [{ seq: 1 }, { seq: 2 }] }), 'tool')
+  assert.equal(result.ok, true)
+  const written = JSON.parse(readFileSync(state.path, 'utf8'))
+  const texts = written.items.map(item => item.text ?? '')
+  assert.equal(
+    texts.some(text => text.includes('use fhcxt to compress now')),
+    false
+  )
+  assert.ok(texts.includes('[reminder retired: 1 message]'))
+  const last = session.eventAt(session.seq - 1).data
+  const source = last.source ?? last.message.source
+  assert.equal(source.kind, 'freehand-collapse')
+  assert.match(source.summary, /reminder line retired by the plugin/)
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
@@ -1035,6 +1120,75 @@ test('adopt commits a fold through the same seam a file edit uses', async () => 
   assert.equal(again.ok, false)
   assert.match(state.status.text, /^context edit not applied: /)
   assert.equal(JSON.parse(readFileSync(state.path, 'utf8')).items.length, 4)
+})
+
+test('a tool `apply` reports its own before -> after, and no reminder line repeats it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  state.surface.lastStepInput = 66238
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 11960 })
+  })
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  // The reply itself carries both numbers: the reminder line would be a second copy of them.
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
+  assert.equal(state.status.fresh, false)
+  // The usage report that measures the edited surface records the size but publishes no status line.
+  assert.deepEqual(state.status.resolveEdit(11960), { text: null })
+  assert.equal(state.status.fresh, false)
+  const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  assert.equal(reminderText({ state, options }), null)
+})
+
+test('the apply reply prices `after` with the token meter request pressure, not the surface-only size', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: {
+      measure: () => ({ totalTokens: 11960, surfaceTokens: 3000 }),
+      contextPressure: () => ({ contextWindow: 128000 })
+    },
+    sessionProjections: null,
+    seq: 0
+  })
+  state.surface.lastStepInput = 66238
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({ options: { maxItemChars: 0 }, debug: () => {}, write, estimate })
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
+})
+
+test('a file edit still announces its before -> after in the reminder line', () => {
+  const state = freshState()
+  state.status.awaitEdit({ before: 66238, changes: 15, origin: 'file', folds: null, announce: false })
+  assert.deepEqual(state.status.resolveEdit(11960), {
+    text: 'context edit applied: 15 changes, 66,238 -> 11,960 context tokens.'
+  })
+  assert.equal(state.status.fresh, true)
+  const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
+  assert.equal(
+    reminderText({ state, options }),
+    '<fhcxt-reminder>\nfhcxt status: context edit applied: 15 changes, 66,238 -> 11,960 context tokens.\n</fhcxt-reminder>'
+  )
 })
 
 test('itemTokens counts the arguments of a tool call, not only its text', () => {

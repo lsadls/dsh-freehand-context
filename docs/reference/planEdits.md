@@ -16,7 +16,15 @@ outcome alone and every refusal states its own reason. A range may carry `auto: 
 retired snapshot rather than a fold the model asked for; `commitPlan` writes it with
 `source.kind: 'freehand-collapse'` instead of `'freehand-prune'`, a `[superseded snapshot retired: N
 messages]` placeholder where it leaves no text, and the summary `a superseded snapshot retired by the
-plugin`.
+plugin`. A reminder line carries `auto: 'reminder'` instead: it retires the same way, with the
+placeholder `[reminder retired: N messages]` and the summary `a reminder line retired by the plugin`,
+and it never shares a range with a snapshot, so each retirement says what it retired.
+
+Reminder lines are retired here for the same reason the snapshots are: the plugin re-injects the line
+every step, so an old copy is dead weight whether or not the model kept it. Only a reminder inside
+`knownSeqs` is touched — the model has to have read it — and keeping it or rewriting it changes
+nothing, because the whole block is replaced by the placeholder. That is why
+[`tailHint`](tailHint.md) never names a reminder as a fold endpoint.
 
 Superseded snapshots are retired here rather than by a prompt rule. The host re-sends a whole snapshot,
 so only the newest copy of each kind — `agent-instructions`, `skill-invocation`, `runtime-context` —

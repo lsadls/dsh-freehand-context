@@ -19,12 +19,12 @@ system prompt in the model's priority order — the plugin's "fold now" then com
 requirement. The wrapper costs one line per firing step and is never inside a block, so it cannot be a
 fold endpoint either.
 
-| Segment                           | What it carries                                                                                                                                             |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `use fhcxt to compress now`       | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale |
-| `over budget` / `growth only: +N` | which trigger fired. The absolute size and the target are in the `survey` table (`context=`, `aim=`), so the line does not carry a second copy of them      |
-| `delegated: …`                    | what the plugin did about the fold it issued                                                                                                                |
-| `fhcxt status: …`                 | the last edit's outcome, announced once                                                                                                                     |
+| Segment                           | What it carries                                                                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use fhcxt to compress now`       | the call itself. The arguments live in the tool's schema, which is resident on every request, so repeating them here would be a second copy that goes stale          |
+| `over budget` / `growth only: +N` | which trigger fired. The absolute size and the target are in the `survey` table (`context=`, `aim=`), so the line does not carry a second copy of them               |
+| `delegated: …`                    | what the plugin did about the fold it issued                                                                                                                         |
+| `fhcxt status: …`                 | a refusal, a file edit's `before -> after` pair, or a delegated fold's outcome, announced once; a tool `apply` reports its own pair in the reply, so it adds no line |
 
 Everything the line deliberately does not carry is in the `fhcxt survey` table the persona makes the
 next step: the foldable size, the aim, the fold spans, the biggest blocks and the per-role split.
@@ -42,13 +42,15 @@ No path: the tool reads the session it is called from, so naming the file would 
 say what the call already says.
 
 `curateRepeatSteps` re-issues the line when the model ignores a standing trigger without growing the
-context. A step that applied an edit, or a delegated fold, reports `fhcxt status:` instead, and a
-refusal repeats only when it says something new: the same refusal for another retry of the same bad
-edit stays silent until an edit lands.
+context. A file edit or a delegated fold reports `fhcxt status:` instead; a tool `apply` already
+answered with its change count and `before -> after` pair, so no status line repeats them. A refusal
+repeats only when it says something new: the same refusal for another retry of the same bad edit stays
+silent until an edit lands.
 
-The line is an ordinary item and an ordinary block: the model may fold it or shorten it like anything
-else. It is re-injected on the next step anyway, so folding it away costs nothing (see
-[Blocks](blocks.md)).
+The line is an ordinary item and an ordinary block, and the plugin retires it on its own: `planEdits`
+drops every reminder the model has already read, whatever the document wrote for it, because the
+line is re-injected on the next step anyway. So `tailHint` never names one as a fold endpoint and a
+reminder inside a fold range is swallowed for free (see [Blocks](blocks.md)).
 
 The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor
 reads to tell this reminder line from something the user typed.

@@ -14,6 +14,11 @@ text, so a fold is reversible without re-running anything and without maintainin
 past`recallMaxChars`is cut with a marker that names both arguments:`{seq}`for one item,`{fold}`
 for a whole fold.
 
+A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
+the reply is the only place the model reads the outcome, so no reminder line repeats it. `before` is the
+provider's count for the request that carried the pre-edit surface; the edited surface has not been sent
+yet, so `after` is the token meter's post-edit request pressure instead of a usage report.
+
 ---
 
 [All concepts](index.md) · [Reference](../reference/index.md)
