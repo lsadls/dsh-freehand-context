@@ -613,6 +613,7 @@ export function apply(ctx, config = {}) {
 // behaviour; this file only assembles the plugin, so a re-export here is a pointer, not a second copy.
 export {
   approxTokens,
+  blockIsEmpty,
   blockRanges,
   cacheTailNote,
   contextBreakdown,

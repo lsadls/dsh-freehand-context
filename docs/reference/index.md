@@ -16,6 +16,7 @@ Every configuration field, the `fhcxt` tool's parameters, and every public expor
 - [`renderSurvey`](renderSurvey.md)
 - [`resolveContextPath`](resolveContextPath.md)
 - [`blockRanges`](blockRanges.md)
+- [`blockIsEmpty`](blockIsEmpty.md)
 - [`isReminderItem`](isReminderItem.md)
 - [`isUserUtterance`](isUserUtterance.md)
 - [`instructionAuthority`](instructionAuthority.md)

@@ -16,6 +16,10 @@ runs the same way: a span crossing that block would be refused, so a hint that n
 round trip it exists to save. The cache cost is deliberately not printed: the model acts on the span, and a token figure beside
 it is one more number to reconcile with the survey. Reminder blocks are never endpoints, so leading and
 trailing reminder blocks are trimmed from each run; a reminder between two foldable blocks stays inside.
+An empty block — one whose items carry no text, the `empty` mark [`survey`](renderSurvey.md) prints — is
+trimmed the same way: it is the step in flight (an assistant message with reasoning and a tool call
+but no text), so a fold over it can only produce a placeholder summary. Between two foldable blocks it
+stays inside the span. [`blockIsEmpty`](blockIsEmpty.md) is the shared predicate.
 
 ---
 

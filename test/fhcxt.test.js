@@ -960,6 +960,26 @@ test('tailHint lists foldable runs between protected user messages', () => {
   assert.equal(tailHint(view), 'hint:#2-#2,#4-#4')
 })
 
+test('tailHint trims an empty block from a run endpoint but keeps one inside the span', () => {
+  // A block whose items carry no text is the step in flight (reasoning plus a tool call, no text), so
+  // a fold over it can only produce a placeholder summary; it is trimmed from the run's endpoints the
+  // way a reminder block is. Between two foldable blocks it stays inside the span and is swallowed
+  // for free.
+  const endpoint = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'assistant', text: '', toolCalls: [call('c2')] },
+    { seq: 4, role: 'tool', callId: 'c2', text: '' }
+  ]
+  assert.equal(tailHint(endpoint), 'hint:#1-#1')
+  const middle = [
+    ...endpoint,
+    { seq: 5, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c3')] },
+    { seq: 6, role: 'tool', callId: 'c3', text: 'd'.repeat(400) }
+  ]
+  assert.equal(tailHint(middle), 'hint:#1-#3')
+})
+
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
   const wrapped = {
     getProjections: () => ({
