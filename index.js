@@ -185,7 +185,7 @@ export function apply(ctx, config = {}) {
 
 // The public contract `docs/reference/` documents. Each name is defined in the module that owns the
 // behaviour; this file only assembles the plugin, so a re-export here is a pointer, not a second copy.
-export { blockIsEmpty, blockRanges, cacheTailNote, tailHint } from './lib/blocks.js'
+export { blockIsEmpty, blockRanges, tailHint } from './lib/blocks.js'
 export {
   approxTokens,
   contextBreakdown,

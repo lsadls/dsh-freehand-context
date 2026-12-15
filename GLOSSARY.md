@@ -83,10 +83,6 @@ The text a **Fold** leaves in place of its **Fold range**: the conclusions the n
 what holds now, with the paths and commands it depends on, and any work still open. No `Next:` line,
 no narration of what happened. Advisory shape, never checked.
 
-**Tail**:
-The **Blocks** below the last folded **Block**. A commit forces them to be re-sent uncached once.
-_Avoid_: remainder, suffix
-
 **Cache break**:
 The cost of a **Fold**: every **Block** below its first folded one is re-prefilled, so a shallow
 **Fold** pays again on the next step.
