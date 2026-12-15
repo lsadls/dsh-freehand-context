@@ -173,7 +173,7 @@ export function apply(ctx, config = {}) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const agent = exec?.agent
     if (!agent) return next()
-    const refusal = stateFor(agent).gate.refusal(exec.name, exec.arguments)
+    const refusal = stateFor(agent).gate.refusal(exec.name)
     if (refusal === null) return next()
     return { kind: 'deny', reason: refusal }
   })

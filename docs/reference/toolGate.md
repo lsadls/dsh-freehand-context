@@ -1,15 +1,15 @@
 # toolGate
 
-`state.gate` — the obligation a delivered survey table creates. `arm({ blocks, tokens })` records the
-table the model was handed; `release()` drops it; `refusal(name, args)` returns the reason to refuse
-one call, or `null` when the call may run.
+`state.gate` — the obligation a delivered survey table creates. `arm()` marks that the model holds a
+table it has not folded; `release()` drops it; `refusal(name)` returns the reason to refuse one call,
+or `null` when the call may run.
 
 While it is armed, every tool but `fhcxt` is refused; all three `fhcxt` actions pass. The table is
 the one input a fold needs, so a step spent on another tool pays another cache break for a table
-that goes stale
-meanwhile. The refusal is the hint the model reads instead: it names the table's size
-(`7 blocks, 5.0k tok`) so a retry needs no `survey`, names the call that was refused, and says what
-to do — call `fhcxt` with `action: "apply"` and the `hint:folds` entries.
+that goes stale meanwhile. The refusal is the hint the model reads instead, and it is one line with
+nothing carried besides the way out: `only fhcxt may run: call fhcxt apply with the hint:folds
+entries`. The table's size and the refused call's name are dropped — the model already holds the
+table, and every extra word rides in the context it is trying to shrink.
 
 `fhcxt` is exempt because a refused `apply` answers `run fhcxt survey before retrying` (the previous
 fold renumbered the table): refusing that `survey` as well would leave the model no legal call at

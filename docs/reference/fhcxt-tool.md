@@ -22,7 +22,8 @@ it. Every problem in the batch is named in one refusal, so a retry does not spen
 problem. A committed fold renumbers every block below it, so a second `apply` for the same step would
 resolve its numbers against a table its own first call shortened — and fold whatever moved up while
 the reply still said `applied:`. That second call is refused until a `survey` (or any call that prints
-the table) has been read; the refusal carries the table's current size.
+the table) has been read; the refusal is only `run fhcxt survey before retrying` — the model re-reads
+the table instead of being told how the old numbers shifted.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request

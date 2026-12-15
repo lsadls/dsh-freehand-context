@@ -24,6 +24,7 @@ protected kind is added in one module and cannot differ by entry point. `tailHin
 that same per-block judgement, so a span the hint prints is one `apply` accepts: a block that is
 illegal on its own — an assistant message whose tool call has no result in the surface yet, the step
 in flight — breaks a run like a user message does. The renumbering guard a committed fold leaves
-behind lives here too (`recordFoldedTable`, `clearFoldedTable`, `foldedTableRefusal`): a fold replaces
-a run of blocks with one note, so the numbers a second call carries point at blocks that moved up, and
+behind lives here too (`recordFoldedTable`, `clearFoldedTable`, `foldedTableRefusal`): a boolean, set by
+a committed fold, cleared by any table read — a fold replaces a run of blocks with one note, so the
+numbers a second call carries point at blocks that moved up, and
 any committed edit clears the guard because the table it described is gone.

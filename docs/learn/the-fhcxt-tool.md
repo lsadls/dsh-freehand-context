@@ -7,19 +7,19 @@ table's current size, so a retry does not need another survey. A fold is not inc
 replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
 would carry belong to a table that no longer exists. The survey line asks for one `apply` call carrying
 every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
-than resolved against the moved blocks, and the refusal names the shift each folded span caused
-(`#a-#b moved up by b-a`) so a retry does not have to re-read the table for it. Nothing prunes tool results the model
+than resolved against the moved blocks; the refusal is one line, `run fhcxt survey before retrying`,
+because re-reading the table is the whole fix. Nothing prunes tool results the model
 chose to keep: the fold summary is the compression, and it is the edit `recall` can undo. A table injected by the
 step clears that guard before it is shown: the numbers it carries are current, so its first `apply` is never
-refused as `the previous apply renumbered this table`. `action="recall"` reads the originals of a fold back from the session log: no
+refused as stale. `action="recall"` reads the originals of a fold back from the session log: no
 arguments list the folds newest first, `{fold}` returns a fold's items, and ``{seq}`returns one item's
 text, so a fold is reversible without re-running anything and without maintaining a second copy. Output
 past`recallMaxChars`is cut with a marker that names both arguments:`{seq}`for one item,`{fold}`
 for a whole fold.
 
 A delivered table arms a gate: until an `apply` lands, every tool call but `fhcxt` is refused, and the
-refusal is the hint — the table's size, the call that was refused, and the one call that would
-work (see [`toolGate`](../reference/toolGate.md)). The table is the one input a fold needs, so a step
+refusal is a one-line hint naming the one call that would work (see
+[`toolGate`](../reference/toolGate.md)). The table is the one input a fold needs, so a step
 spent on anything else pays another cache break for a table that goes stale meanwhile.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
