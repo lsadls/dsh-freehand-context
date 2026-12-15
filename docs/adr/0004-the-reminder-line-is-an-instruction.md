@@ -1,7 +1,7 @@
 # The survey line is written as an instruction, not as a status report
 
 The plugin injects one user-role message on the steps that have something to say, and it opens with
-`use fhcxt to compress now`. It is phrased as an instruction because it arrives as a user turn: a tool
+`Call fhcxt apply at next step`. It is phrased as an instruction because it arrives as a user turn: a tool
 name is obeyed, while a status line or a "survey" is read as housekeeping and ignored. Silence is the
 common case — a step under the thresholds whose last edit is already reported appends nothing, because
 the line exists to prompt a decision, not to price every request.
@@ -36,10 +36,17 @@ user turn and placed above the system prompt in the model's priority order.
 ## Amended once more
 
 The wrapper is gone. The message is an untagged `user`-role injection identified by
-`source.kind === "fhcxt-survey"` and its text head `use fhcxt to compress now`; `isSurveyItem`'s
+`source.kind === "fhcxt-survey"` and its text head `Call fhcxt apply at next step`; `isSurveyItem`'s
 `SURVEY_LINE` regex still accepts a legacy leading tag, so lines already on older surfaces stay
 survey lines rather than becoming evidence.
 
 ## Renamed
 
 The reminder line is now the survey line (`surveyText`, `state.survey`, `source.kind === "fhcxt-survey"`).
+
+## Amended: the head names the call
+
+The head was `use fhcxt to compress now`, which a model read as a status line and ignored. It is now
+`Call fhcxt apply at next step`: the tool and the action are both in the text, which matches what the
+appended table already makes possible. `SURVEY_LINE` still accepts the old head, so lines already on
+older surfaces stay survey lines.

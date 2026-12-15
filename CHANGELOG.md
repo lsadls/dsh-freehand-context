@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The survey line head is now `Call fhcxt apply at next step` (was `use fhcxt to compress now`), naming the tool and the action a firing step must take; `SURVEY_LINE` still accepts the old head and the older `Use fhcxt` / `[freehand]` / `CURATE` forms, so lines already on surfaces stay survey lines. Docs updated: `docs/learn/the-survey-line.md`, `docs/reference/surveyText.md`, `docs/reference/isSurveyItem.md`, `docs/quick-start/setup.md`, ADR 0004.
+
 ## [1.0.0] — 2026-12-15
 
 First public release: the conversation is an editable context file, a survey line

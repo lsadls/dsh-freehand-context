@@ -172,6 +172,9 @@ test('the survey line head is a survey line, so it is never counted as evidence'
     isSurveyItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
     true
   )
+  // The current head names the tool and the action; the older head stays recognised below.
+  assert.equal(isSurveyItem({ seq: 8, role: 'user', text: 'Call fhcxt apply at next step | over budget' }), true)
+  assert.equal(isSurveyItem({ seq: 9, role: 'user', text: 'Call fhcxt apply at next stepish' }), false)
   assert.equal(isSurveyItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
   // Historical: the wrapper tag the plugin used to wrap its own message in. An older surface still
   // carries it, so a tagged line stays a survey line.
@@ -664,7 +667,7 @@ test('a retired survey line is committed as the plugin`s own collapse', async ()
   const written = JSON.parse(readFileSync(state.path, 'utf8'))
   const texts = written.items.map(item => item.text ?? '')
   assert.equal(
-    texts.some(text => text.includes('use fhcxt to compress now')),
+    texts.some(text => text.includes('Call fhcxt apply at next step')),
     false
   )
   assert.ok(texts.includes('[survey retired: 1 message]'))
@@ -909,14 +912,14 @@ test('the survey line names the tool and the span it asks for', () => {
   const first = surveyText({ state: state(), options })
   // A user turn that names the tool: the arguments live in the tool's own schema, so the survey line does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, 'use fhcxt to compress now | over budget')
+  assert.equal(first, 'Call fhcxt apply at next step | over budget')
   // The line is the trigger alone: the table, the aim and the hint are the survey's own text.
   assert.doesNotMatch(first, /session_log|CURATE|file:|re-sent|aim:|hint:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
   same.survey.tokens += 40000
   const again = surveyText({ state: same, options })
-  assert.match(again, /^use fhcxt to compress now \|/)
+  assert.match(again, /^Call fhcxt apply at next step \|/)
 })
 
 test('a recorded measurement is a number, and the survey line fires from it', () => {
@@ -926,7 +929,7 @@ test('a recorded measurement is a number, and the survey line fires from it', ()
   record(state, { contextTokens: 120000 })
   assert.equal(state.survey.tokens, 120000)
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.match(surveyText({ state, options }), /^use fhcxt to compress now \| over budget$/)
+  assert.match(surveyText({ state, options }), /^Call fhcxt apply at next step \| over budget$/)
   // A heuristic measurement is not a reason to nag: it is marked and stays silent.
   record(state, { contextTokens: 120000, estimated: true })
   assert.equal(surveyText({ state, options }), null)
@@ -1624,7 +1627,7 @@ test('a firing survey line carries the survey table after the trigger, and a sil
   assert.equal(firing.length, 1)
   const text = firing[0].data.content[0].text
   assert.equal(firing[0].data.source.kind, 'fhcxt-survey')
-  assert.match(text, /^use fhcxt to compress now \| over budget\n/)
+  assert.match(text, /^Call fhcxt apply at next step \| over budget\n/)
   assert.match(text, /\nitems=\d+ blocks=\d+/)
   assert.match(text, /\nhint:folds=/)
 
@@ -1697,7 +1700,7 @@ test('the pre-step hook retires the survey lines already on the surface before i
   const texts = appended.map(entry => entry.data?.content?.[0]?.text ?? '')
   assert.ok(texts.includes('[survey retired: 1 message]'))
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
-  assert.ok(texts.some(text => text.startsWith('use fhcxt to compress now') && text.includes('hint:folds=')))
+  assert.ok(texts.some(text => text.startsWith('Call fhcxt apply at next step') && text.includes('hint:folds=')))
   assert.notEqual(state.gate.armed, null)
 })
 
