@@ -73,6 +73,7 @@ const messageOf = item => {
   const message = { role: item.role, content }
   if (item.role === 'tool') message.source = { callId: item.callId }
   if (item.sourceKind !== undefined) message.source = { ...(message.source ?? {}), kind: item.sourceKind }
+  if (item.skillName !== undefined) message.source = { ...(message.source ?? {}), name: item.skillName }
   return message
 }
 
@@ -1124,4 +1125,121 @@ test('a retired instruction snapshot is committed as the plugin`s own collapse',
   const last = session.eventAt(session.seq - 1).data
   const source = last.source ?? last.message.source
   assert.equal(source.kind, 'freehand-collapse')
+})
+
+// The host re-sends a skill invocation and a runtime-context block whole too, and the newest copy of
+// each supersedes the older ones. A skill is kept as its name and one-line description: its text is
+// dead weight the moment it is consumed, but which skill was loaded and what it was for is worth a line.
+const skillText = name =>
+  `<skill_content name="${name}">\n<skill_instructions>\n# Domain modeling\n\nResolve the domain vocabulary before touching code.\n\nMore detail.\n</skill_instructions>\n</skill_content>`
+const snapshotView = [
+  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions' },
+  {
+    seq: 2,
+    role: 'user',
+    text: skillText('domain-modeling'),
+    sourceKind: 'skill-invocation',
+    skillName: 'domain-modeling'
+  },
+  {
+    seq: 3,
+    role: 'user',
+    text: skillText('domain-modeling'),
+    sourceKind: 'skill-invocation',
+    skillName: 'domain-modeling'
+  },
+  { seq: 4, role: 'user', text: 'runtime 1', sourceKind: 'runtime-context' },
+  { seq: 5, role: 'user', text: 'runtime 2', sourceKind: 'runtime-context' },
+  { seq: 6, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions' },
+  { seq: 7, role: 'assistant', text: 'after' }
+]
+const snapshotKnown = new Set([1, 2, 3, 4, 5, 6, 7])
+const keepAllSnapshots = { items: snapshotView.map(item => ({ seq: item.seq })) }
+
+test('every snapshot kind keeps its newest copy, and a skill keeps its name and one line', () => {
+  const plan = planEdits({ view: snapshotView, document: keepAllSnapshots, knownSeqs: snapshotKnown })
+  assert.equal(plan.reject, undefined)
+  assert.deepEqual(
+    plan.ranges.map(range => [range.startSeq, range.endSeq, range.text, range.auto === true]),
+    [
+      [1, 2, '', true],
+      [3, 3, 'skill: domain-modeling — Resolve the domain vocabulary before touching code.', true],
+      [4, 4, '', true]
+    ]
+  )
+  // Nothing is retired while the newest copy of that kind is unread: the older copy is what the model
+  // is working under until then. A skill whose name the host did not stamp is kept whole.
+  const unread = planEdits({ view: snapshotView, document: keepAllSnapshots, knownSeqs: new Set([1, 2, 4, 7]) })
+  assert.equal(unread.reject, undefined)
+  assert.deepEqual(unread.ranges, [])
+  const unnamed = [
+    { seq: 1, role: 'user', text: 'skill body', sourceKind: 'skill-invocation' },
+    { seq: 2, role: 'assistant', text: 'after' }
+  ]
+  const unnamedPlan = planEdits({
+    view: unnamed,
+    document: { items: [{ seq: 1 }, { seq: 2 }] },
+    knownSeqs: new Set([1, 2])
+  })
+  assert.deepEqual(unnamedPlan.ranges, [])
+  // A skill with no description in its text leaves its name alone rather than an empty dash.
+  const bare = [
+    { seq: 1, role: 'user', text: '# Domain modeling\n', sourceKind: 'skill-invocation', skillName: 'domain-modeling' },
+    { seq: 2, role: 'assistant', text: 'after' }
+  ]
+  const barePlan = planEdits({
+    view: bare,
+    document: { items: [{ seq: 1 }, { seq: 2 }] },
+    knownSeqs: new Set([1, 2])
+  })
+  assert.deepEqual(
+    barePlan.ranges.map(range => range.text),
+    ['skill: domain-modeling']
+  )
+})
+
+test('a retired snapshot leaves the plugin`s own line, a skill its name', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(snapshotView)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const result = await adopt(session, state, JSON.stringify(keepAllSnapshots), 'tool')
+  assert.equal(result.ok, true)
+  const written = JSON.parse(readFileSync(state.path, 'utf8'))
+  const texts = written.items.map(item => item.text ?? '')
+  assert.equal(
+    texts.some(text => text.includes('skill body')),
+    false
+  )
+  assert.ok(texts.includes('skill: domain-modeling — Resolve the domain vocabulary before touching code.'))
+  assert.ok(texts.includes('[superseded snapshot retired: 2 messages]'))
+  assert.ok(texts.some(text => text.includes('runtime 2')))
+  const auto = session.eventAt(session.seq - 3).data
+  assert.match((auto.source ?? auto.message.source).summary, /retired by the plugin/)
+})
+
+test('the tool apply refuses a fold over the instruction snapshot in force', async () => {
+  const state = { status: '' }
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(instructionsView) } }
+  const covered = await tool.execute({ action: 'apply', folds: [[4, 4, 'next: x']] }, exec)
+  assert.equal(covered.ok, false)
+  assert.match(covered.rendered, /fold #4-#4 covers block #4, the workspace instructions in force/)
+  assert.match(covered.rendered, /5 blocks/)
 })

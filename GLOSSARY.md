@@ -31,6 +31,12 @@ A user-role **Item** the user typed. Kept verbatim and in order: no **Fold range
 edit rewrites it.
 _Avoid_: user message, user turn, prompt
 
+**Snapshot**:
+A user-role **Item** the host re-sends whole — the workspace instructions, a skill invocation, a
+runtime-context block. Only the newest copy of a kind stays: `planEdits` retires the older ones, and a
+skill's newest copy is kept as its name and one-line description.
+_Avoid_: injection, system prompt
+
 **Instruction snapshot**:
 A user-role **Item** the host injects carrying the workspace instructions. The host re-sends the whole
 document, so a later snapshot supersedes every earlier one. Editable history, not a **User utterance**.
