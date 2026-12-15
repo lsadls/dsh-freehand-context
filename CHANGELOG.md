@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- `context.json` is `{ items }` and nothing else: the `file` sentence, the 8-paragraph `how_to_edit`
+  manual (1,919 characters ≈ 480 tokens paid again on every read of the file), the `status` line and the
+  `usage` block are dropped. No reader took them back — `planEdits` reads `document.items` alone, and
+  the survey line plus its `request=` already print the status and the provider size. `createMirror`'s
+  `write(state, items, status, usage)` becomes `write(state, items)`; `lib/mirror.js` drops
+  `HOW_TO_EDIT` and its `pricedToken` import, `lib/step.js` and `lib/curation.js` pass two arguments.
+  `docs/learn/the-surface-and-its-mirror.md` states the shape and where the edit contract lives now.
+
 - The survey header carries each fact once: `items=` is dropped (`blocks=` is the numbering basis and a
   second count beside it read as a second block count), the role split counts a plugin note as `note`
   instead of `user` (a live table read `user=58` where 24 were the person's, 33 the plugin's own

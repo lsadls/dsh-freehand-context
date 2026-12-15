@@ -15,3 +15,10 @@ The mirror is the model's own memory: editing an entry's `text` changes what tha
 next call, and a `{"replaces": [startSeq, endSeq], "text": "…"}` entry swaps a run of items for one
 message. The file is a convenience, never the source of truth — the surface is, and the file is
 rebuilt from it after every edit.
+
+The document holds one key, `items`. The prose header the plugin used to write (`file`, `how_to_edit`,
+8 paragraphs ≈ 480 tokens), the pending `status` line and the provider `usage` block are gone: no reader
+took any of them back (`planEdits` reads `document.items` alone), and `status` and `usage` repeated what
+the survey line and its `request=` already print. A model that opens the file pays for the entries, not
+for a manual. The edit contract is carried by the refusals instead — each names the rule it enforced —
+and by this page.

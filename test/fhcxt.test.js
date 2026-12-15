@@ -1135,6 +1135,9 @@ test('adopt commits a fold through the same seam a file edit uses', async () => 
 
   // The mirror is the post-edit surface: the span became one item, the rest kept their seqs.
   const written = JSON.parse(readFileSync(state.path, 'utf8'))
+  // The document is `{ items }` alone: the prose header, the status line and the usage block were
+  // paid for on every read of the file and no reader took any of them back.
+  assert.deepEqual(Object.keys(written), ['items'])
   assert.equal(written.items.length, 4)
   // The span became one new item (seq 6) at the position it covered; the rest keep their ids.
   assert.deepEqual(
