@@ -46,8 +46,8 @@ context. A step that applied an edit, or a delegated fold, reports `fhcxt status
 refusal repeats only when it says something new: the same refusal for another retry of the same bad
 edit stays silent until an edit lands.
 
-The line is an ordinary item: the model may shorten or prune it like anything else. It is not a
-block, though — a reminder line is re-injected on the next step, so it can never be a fold endpoint (see
+The line is an ordinary item and an ordinary block: the model may fold it or shorten it like anything
+else. It is re-injected on the next step anyway, so folding it away costs nothing (see
 [Blocks](blocks.md)).
 
 The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor

@@ -426,10 +426,10 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
   assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
 })
 
-test('a reminder block is refused as an endpoint, and refusals name the table size', async () => {
-  // A reminder line is re-injected every step, so folding one looks applied while the tokens stay put.
-  // The refusal also has to carry the table's size: the retry cannot spend a survey round trip on
-  // learning it, because that survey is itself two new blocks.
+test('a reminder block folds like any other block, and refusals name the table size', async () => {
+  // A reminder line is re-injected every step, so folding it away is legal and cheap: it needs no
+  // endpoint exemption. A refusal still carries the table's size: the retry cannot spend a survey
+  // round trip on learning it, because that survey is itself two new blocks.
   const withReminder = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'user', text: 'CURATE NOW over budget: x' },
@@ -444,17 +444,15 @@ test('a reminder block is refused as an endpoint, and refusals name the table si
   const exec = { agent: { session: sessionOf(withReminder) } }
 
   const onReminder = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
-  assert.equal(onReminder.ok, false)
-  assert.match(onReminder.rendered, /#2 is a reminder line/)
-  assert.match(onReminder.rendered, /3 blocks, 1 of them reminder lines/)
+  assert.equal(onReminder.ok, true)
 
   const outside = await tool.execute({ action: 'apply', folds: [[1, 99, 'next: x']] }, exec)
+  assert.equal(outside.ok, false)
   assert.match(outside.rendered, /3 blocks, 1 of them reminder lines/)
 })
 
-test('a reminder line inside a fold range is legal, only an endpoint is refused', async () => {
-  // A reminder line is re-injected every step, so it cannot be an endpoint; between two foldable
-  // blocks it stays inside the span and is swallowed for free, the same rule `planEdits` applies.
+test('a reminder line inside a fold range is legal', async () => {
+  // A reminder line is re-injected every step, so a span that covers one is swallowed for free.
   const withReminder = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'assistant', text: 'a', toolCalls: [call('c1')] },
@@ -472,6 +470,40 @@ test('a reminder line inside a fold range is legal, only an endpoint is refused'
   const spanning = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
   assert.equal(spanning.ok, true)
   assert.deepEqual(state.foldedTable, { blocks: 4, spans: [[2, 4]] })
+})
+
+test('every bad fold is named in one refusal, with the table size', async () => {
+  // A retry that fixes only the first problem spends another round trip, and each round trip adds two
+  // blocks to the table it is trying to shrink.
+  const view = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'out' },
+    { seq: 4, role: 'assistant', text: 'done' }
+  ]
+  const state = freshState({ view })
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(view) } }
+  const refused = await tool.execute(
+    {
+      action: 'apply',
+      folds: [
+        [1, 2, 'x'],
+        [2, 2, '  '],
+        [2, 99, 'x']
+      ]
+    },
+    exec
+  )
+  assert.equal(refused.ok, false)
+  assert.match(refused.rendered, /covers user message block #1/)
+  assert.match(refused.rendered, /empty summary/)
+  assert.match(refused.rendered, /outside the block table/)
+  assert.match(refused.rendered, /3 blocks, 0 of them reminder lines/)
 })
 
 test('a call still executing does not block a plan that keeps it', () => {
@@ -549,13 +581,14 @@ test('an executing call is allowed even when a reminder line follows it', () => 
 
 test('tailHint names the foldable span without a cache figure', () => {
   // The hint is the span only: a token figure beside it was one more number to reconcile with the
-  // survey, and the model acts on the span. A reminder line is still not an endpoint.
+  // survey, and the model acts on the span.
   const withReminder = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
   ]
-  assert.equal(tailHint(withReminder), 'hint:#1-#1')
+  // A reminder line folds like any other block, so the run reaches it too.
+  assert.equal(tailHint(withReminder), 'hint:folds=[[1,2,"<summary>"]]')
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
@@ -571,7 +604,32 @@ test('survey prints the fold spans last, so a fold needs no boundary derived fro
   const lines = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } }).split(
     '\n'
   )
-  assert.equal(lines[lines.length - 1], 'hint:#1-#1,#3-#3')
+  assert.equal(lines[lines.length - 1], 'hint:folds=[[1,1,"<summary>"],[3,3,"<summary>"]]')
+})
+
+test('the survey hint is the folds argument apply takes', async () => {
+  // The hint exists to save the round trip a boundary derived from the table costs: pasting it with the
+  // placeholder summaries replaced must apply without editing a block number.
+  const view = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 3, role: 'user', text: 'next task' },
+    { seq: 4, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c2')] },
+    { seq: 5, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
+  ]
+  const state = freshState({ view })
+  const session = sessionOf(view)
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session } }
+  const surveyed = await tool.execute({ action: 'survey' }, exec)
+  const hintLine = surveyed.rendered.split('\n').at(-1)
+  const folds = JSON.parse(hintLine.slice('hint:folds='.length)).map(([from, to]) => [from, to, 'conclusion'])
+  const applied = await tool.execute({ action: 'apply', folds }, exec)
+  assert.equal(applied.ok, true)
 })
 
 test('survey carries the size and the aim, so the reminder line names only the trigger', () => {
@@ -614,7 +672,7 @@ test('survey marks real user messages, plugin notes, reminder and empty blocks i
   assert.match(text, /^#2 2 \S+ note Next: x/m)
   assert.match(text, /^#3 3 0 empty$/m)
   assert.match(text, /^#4 4 \S+ reminder Use fhcxt/m)
-  assert.match(text, /not foldable/)
+  assert.doesNotMatch(text, /not foldable/)
   assert.doesNotMatch(text, /, drop\)/)
 })
 
@@ -624,10 +682,10 @@ test('the folds schema carries the one-apply batching rule, not the description 
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
   assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
-  // The reminder line already prints legal runs, so the description points at them instead of asking for a
+  // The survey prints the folds array itself, so the description points at it instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
-  assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` span/)
-  assert.match(tool.description, /the `hint:` line `survey` prints names the fold ranges/)
+  assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` fold/)
+  assert.match(tool.description, /hint:folds=/)
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
@@ -979,7 +1037,7 @@ test('tailHint lists foldable runs between protected user messages', () => {
     { seq: 4, role: 'user', text: 'c'.repeat(4000) },
     { seq: 5, role: 'assistant', text: 'done' }
   ]
-  assert.equal(tailHint(view), 'hint:#2-#2,#4-#4')
+  assert.equal(tailHint(view), 'hint:folds=[[2,2,"<summary>"],[4,4,"<summary>"]]')
 })
 
 test('tailHint trims an empty block from a run endpoint but keeps one inside the span', () => {
@@ -993,13 +1051,13 @@ test('tailHint trims an empty block from a run endpoint but keeps one inside the
     { seq: 3, role: 'assistant', text: '', toolCalls: [call('c2')] },
     { seq: 4, role: 'tool', callId: 'c2', text: '' }
   ]
-  assert.equal(tailHint(endpoint), 'hint:#1-#1')
+  assert.equal(tailHint(endpoint), 'hint:folds=[[1,1,"<summary>"]]')
   const middle = [
     ...endpoint,
     { seq: 5, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c3')] },
     { seq: 6, role: 'tool', callId: 'c3', text: 'd'.repeat(400) }
   ]
-  assert.equal(tailHint(middle), 'hint:#1-#3')
+  assert.equal(tailHint(middle), 'hint:folds=[[1,3,"<summary>"]]')
 })
 
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
@@ -1119,7 +1177,7 @@ test('a delegated plan and the tool apply both refuse the instruction snapshot i
 test('tailHint does not cross the instruction snapshot in force', () => {
   // A hint naming a span across the protected block would be refused by the validator, which is the
   // one round trip the hint exists to save.
-  assert.equal(tailHint(instructionsView), 'hint:#1-#1,#3-#3,#5-#5')
+  assert.equal(tailHint(instructionsView), 'hint:folds=[[1,1,"<summary>"],[3,3,"<summary>"],[5,5,"<summary>"]]')
 })
 
 test('survey marks the instruction snapshot in force', () => {
