@@ -12,7 +12,8 @@ correctly folds the intended span.
 `tokens`, and the `reminder` / `empty` / `user` / `authority` marks) so the survey, the delegated
 listing, the hint and the legality check read the same facts instead of re-deriving them from a slice.
 `foldRangeProblem` is the one legality judgement a fold range crosses — endpoints in table order, no
-reminder block, no user message, no instruction snapshot in force, no separated tool call — and
+reminder line as an endpoint (inside the span it is legal), no user message, no instruction snapshot in
+force, no separated tool call — and
 `spanProblem` is the same judgement over an arbitrary span of items. The file validator, the delegated
 parser and the tool's `apply` each render their own refusal wording from that verdict, so a new
 protected kind is added in one module and cannot differ by entry point. The renumbering guard a

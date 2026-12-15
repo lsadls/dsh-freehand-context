@@ -452,6 +452,28 @@ test('a reminder block is refused as an endpoint, and refusals name the table si
   assert.match(outside.rendered, /3 blocks, 1 of them reminder lines/)
 })
 
+test('a reminder line inside a fold range is legal, only an endpoint is refused', async () => {
+  // A reminder line is re-injected every step, so it cannot be an endpoint; between two foldable
+  // blocks it stays inside the span and is swallowed for free, the same rule `planEdits` applies.
+  const withReminder = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'out' },
+    { seq: 4, role: 'user', text: 'CURATE NOW over budget: x' },
+    { seq: 5, role: 'assistant', text: 'done' }
+  ]
+  const state = freshState({ view: withReminder })
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(withReminder) } }
+  const spanning = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
+  assert.equal(spanning.ok, true)
+  assert.deepEqual(state.foldedTable, { blocks: 4, spans: [[2, 4]] })
+})
+
 test('a call still executing does not block a plan that keeps it', () => {
   // The fold that answers `CURATE NOW` runs inside a tool call, so the newest assistant item has no
   // result yet. Demanding that pair refused every such fold; a span that covers the call is still
