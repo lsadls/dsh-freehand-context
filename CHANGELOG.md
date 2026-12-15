@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `docs/learn/why-user-turns-survive.zh.md`: how this compression differs — user utterances stay verbatim, only the AI content between them is folded into summaries; side-by-side before/after comparison with token totals, a system/tools/injected item 0, and the uncached-input cost of the fold.
+- `README.md`: the same explanation and comparison block now lead the file, before the install section.
+
 ## [2.0.0] — 2026-12-15
 
 Breaking: `index.js` exports 24 names instead of 25 (`cacheTailNote` is gone), `createMirror().write`
