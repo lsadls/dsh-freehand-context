@@ -9,7 +9,9 @@ would carry belong to a table that no longer exists. The survey line asks for on
 every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
 than resolved against the moved blocks, and the refusal names the shift each folded span caused
 (`#a-#b moved up by b-a`) so a retry does not have to re-read the table for it. Nothing prunes tool results the model
-chose to keep: the fold summary is the compression, and it is the edit `recall` can undo. `action="recall"` reads the originals of a fold back from the session log: no
+chose to keep: the fold summary is the compression, and it is the edit `recall` can undo. A table injected by the
+step clears that guard before it is shown: the numbers it carries are current, so its first `apply` is never
+refused as `the previous apply renumbered this table`. `action="recall"` reads the originals of a fold back from the session log: no
 arguments list the folds newest first, `{fold}` returns a fold's items, and ``{seq}`returns one item's
 text, so a fold is reversible without re-running anything and without maintaining a second copy. Output
 past`recallMaxChars`is cut with a marker that names both arguments:`{seq}`for one item,`{fold}`

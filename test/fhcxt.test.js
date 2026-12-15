@@ -1723,6 +1723,34 @@ test('a stale apply tells the model to survey and that survey is still callable'
   assert.equal(state.gate.refusal('fhcxt', { action: 'survey' }), null)
 })
 
+test('a freshly injected survey table clears the renumbering guard, so the first apply is not refused', async () => {
+  // The model never applied against this table: the guard came from an earlier turn's committed fold
+  // and survived because only a `survey` call cleared it. The injected table is the same read, so the
+  // apply that follows it must resolve against the numbers it printed.
+  const items = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a'.repeat(2000), toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(2000) },
+    { seq: 4, role: 'user', text: 'later' }
+  ]
+  const state = freshState({ tokens: 5000 })
+  state.foldedTable = { blocks: 5, spans: [[2, 4]] }
+  const session = mutableSession(items)
+  state.surface.view = buildItems(session, 0)
+  const hook = createStepHook({
+    options: { ...DEFAULTS, curateAtContext: 100, maxItemChars: 0 },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: () => {},
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
+  assert.equal(state.foldedTable, null)
+})
+
 test('survey arms the gate and a committed apply releases it', async () => {
   const state = freshState({ tokens: 5000 })
   const session = mutableSession(surface)
