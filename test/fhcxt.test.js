@@ -1323,13 +1323,7 @@ test('tailHint never asks for a summary of a summary', () => {
   // The shape a second curation round has: every block between two user messages is the note the last
   // fold left. Those notes are already compressed, so naming them would spend an answer on a
   // second-generation summary that saves nothing; the run that holds only notes produces no hint.
-  const note = {
-    seq: 10,
-    role: 'user',
-    text: 'conclusions only',
-    sourceKind: 'freehand-prune',
-    replaces: [2, 9]
-  }
+  const note = { seq: 10, role: 'user', text: 'conclusions only', sourceKind: 'freehand-prune' }
   const view = [
     { seq: 1, role: 'user', text: 'first question' },
     note,
@@ -1338,12 +1332,14 @@ test('tailHint never asks for a summary of a summary', () => {
     { seq: 13, role: 'tool', callId: 'c1', text: 'b'.repeat(400) }
   ]
   assert.equal(tailHint(view), 'hint:folds=[[4,4,"<summary>"]]')
+  // The mark comes from the host's `source.kind` stamp: a surface item carries no `replaces` field.
+  assert.equal(blocks(view)[1].folded, true)
   assert.equal(tailHint([{ seq: 1, role: 'user', text: 'q' }, note, { seq: 11, role: 'user', text: 'q2' }]), '')
   // Between two foldable blocks the note stays inside the span: the fold subsumes it.
   const inside = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
-    { seq: 10, role: 'user', text: 'older note', sourceKind: 'freehand-prune', replaces: [3, 9] },
+    { seq: 10, role: 'user', text: 'older note', sourceKind: 'freehand-prune' },
     { seq: 12, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c2')] },
     { seq: 13, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
   ]
@@ -1461,8 +1457,9 @@ test('a delegated plan and the tool apply both refuse the instruction snapshot i
 
 test('tailHint does not cross the instruction snapshot in force', () => {
   // A hint naming a span across the protected block would be refused by the validator, which is the
-  // one round trip the hint exists to save.
-  assert.equal(tailHint(instructionsView), 'hint:folds=[[1,1,"<summary>"],[3,3,"<summary>"],[5,5,"<summary>"]]')
+  // one round trip the hint exists to save. The superseded copy in block 1 is a plugin note too, and
+  // `planEdits` retires it without being asked, so the hint does not spend an entry on it either.
+  assert.equal(tailHint(instructionsView), 'hint:folds=[[3,3,"<summary>"],[5,5,"<summary>"]]')
 })
 
 test('survey marks the instruction snapshot in force', () => {

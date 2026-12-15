@@ -23,11 +23,13 @@ trimmed the same way: it is the step in flight (an assistant message with reason
 but no text), so a fold over it can only produce a placeholder summary. Between two foldable blocks it
 stays inside the span. [`blockIsEmpty`](blockIsEmpty.md) is the shared predicate.
 
-A block a previous fold left — the note a committed fold or a retired snapshot wrote, the `replaces`
-items [`curateHints`](curateHints.md) already prices out of the shrinkable surface — is trimmed the
-same way: it is already compressed, so a fold of one alone buys a second-generation summary of a
-summary and saves nothing. Between two foldable blocks it stays inside the span, where a fold
-subsumes it and it leaves the request. `blocks(view)` reports this as the block's `folded` mark.
+A block a previous fold left — the note a committed fold or a retired snapshot wrote, a user-role
+message whose `sourceKind` is not `user`, which [`curateHints`](curateHints.md) already prices out of
+the shrinkable surface — is trimmed the same way: it is already compressed, so a fold of one alone buys
+a second-generation summary of a summary and saves nothing. Between two foldable blocks it stays inside
+the span, where a fold subsumes it and it leaves the request. `blocks(view)` reports this as the block's
+`folded` mark, judged by the same `isPluginNote` predicate `survey` uses for its `note` mark: a surface
+item carries the host's `source.kind` stamp and never the mirror's `replaces` field.
 
 A block that is illegal on its own splits the runs as well, judged by the same `foldRangeProblem` the
 `apply` path runs: the step in flight when its assistant item carries text — the model calling `fhcxt`

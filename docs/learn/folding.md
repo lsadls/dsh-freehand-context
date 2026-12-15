@@ -22,7 +22,8 @@ been read, because until then the old copy is what the model is working under.
 
 A summary is already the compressed form of what it replaced, so nothing folds one on its own: the
 hint and the delegated listing trim a folded block from every range endpoint, and a summary of a
-summary carries less while costing another answer. A note leaves the request only when a later fold's
+summary carries less while costing another answer. A note is a user-role item whose `sourceKind` is not
+`user` — the stamp is the signal, since a surface item never carries the mirror's `replaces` field. A note leaves the request only when a later fold's
 span covers it — one that sits between blocks being folded is subsumed by the range. A note no range
 ever covers therefore stays; it is small by construction, which is the cheaper side of the trade.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
