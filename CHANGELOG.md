@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-15
+
+Breaking: `index.js` exports 24 names instead of 25 (`cacheTailNote` is gone), `createMirror().write`
+takes `(state, items)` instead of `(state, items, status, usage)`, and `context.json` is `{ items }`
+alone. Everything below is since `1.0.0`.
+
 - `context.json` is `{ items }` and nothing else: the `file` sentence, the 8-paragraph `how_to_edit`
   manual (1,919 characters ≈ 480 tokens paid again on every read of the file), the `status` line and the
   `usage` block are dropped. No reader took them back — `planEdits` reads `document.items` alone, and
@@ -313,6 +319,9 @@ First public release: the Freehand preset for DeepSeek Harness, ported from
 - Offline test suites (`test/offline.mjs`, `test/features.mjs`) driving the plugin against a session
   stand-in with surface semantics matching `@deepseek-ai/dsh-session`.
 
-[Unreleased]: https://github.com/overboming/dsh-freehand/compare/v0.1.1...HEAD
-[0.1.1]: https://github.com/overboming/dsh-freehand/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/overboming/dsh-freehand/releases/tag/v0.1.0
+[Unreleased]: https://github.com/lsadls/dsh-freehand-context/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.0.0
+[1.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v1.0.0
+[0.1.2]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v0.1.2
+[0.1.1]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v0.1.1
+[0.1.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v0.1.0
