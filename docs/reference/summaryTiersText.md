@@ -5,4 +5,4 @@ to the folded span.
 
 ---
 
-[Folding](../learn/folding.md) · [Reference](index.md)
+[Folding](../learn/folding.md)

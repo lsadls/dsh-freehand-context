@@ -24,4 +24,4 @@ Passed as the plugin entry's `config`. Every field is optional.
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

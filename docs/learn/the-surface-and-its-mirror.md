@@ -15,7 +15,3 @@ The mirror is the model's own memory: editing an entry's `text` changes what tha
 next call, and a `{"replaces": [startSeq, endSeq], "text": "…"}` entry swaps a run of items for one
 message. The file is a convenience, never the source of truth — the surface is, and the file is
 rebuilt from it after every edit.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

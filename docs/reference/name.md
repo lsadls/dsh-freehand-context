@@ -4,4 +4,4 @@
 
 ---
 
-[The surface and its mirror](../learn/the-surface-and-its-mirror.md) · [Reference](index.md)
+[The surface and its mirror](../learn/the-surface-and-its-mirror.md)

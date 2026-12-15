@@ -9,4 +9,4 @@ heuristic, so the per-message figure is the harness's split of the request, not 
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

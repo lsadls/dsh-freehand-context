@@ -14,4 +14,4 @@ block numbers its listing printed.
 
 ---
 
-[Delegated curation](../learn/delegated-curation.md) · [Reference](index.md)
+[Delegated curation](../learn/delegated-curation.md)

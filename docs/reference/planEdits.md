@@ -26,6 +26,10 @@ every step, so an old copy is dead weight whether or not the model kept it. Only
 nothing, because the whole block is replaced by the placeholder. That is why
 [`tailHint`](tailHint.md) never names a reminder as a fold endpoint.
 
+The pre-step hook commits these reminder ranges on its own before injecting a new table, so an
+ignored trigger does not accumulate one table per firing step; a superseded snapshot is still left
+for the edit the model asked for.
+
 Superseded snapshots are retired here rather than by a prompt rule. The host re-sends a whole snapshot,
 so only the newest copy of each kind — `agent-instructions`, `skill-invocation`, `runtime-context` —
 is in force: every earlier copy is folded into a range of its own, whether or not the model kept it,
@@ -45,4 +49,4 @@ refusal points at `fhcxt survey` for the ids as the surface has them now.
 
 ---
 
-[Edits are resolved by position, not by arithmetic](../learn/edits-are-resolved-by-position-not-by-arithmetic.md) · [Reference](index.md)
+[Edits are resolved by position, not by arithmetic](../learn/edits-are-resolved-by-position-not-by-arithmetic.md)

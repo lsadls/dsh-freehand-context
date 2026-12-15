@@ -27,7 +27,3 @@ in flight — breaks a run like a user message does. The renumbering guard a com
 behind lives here too (`recordFoldedTable`, `clearFoldedTable`, `foldedTableRefusal`): a fold replaces
 a run of blocks with one note, so the numbers a second call carries point at blocks that moved up, and
 any committed edit clears the guard because the table it described is gone.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

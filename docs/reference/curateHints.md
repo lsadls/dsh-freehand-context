@@ -8,4 +8,4 @@ foldable size — the `survey` table is the only place that number appears.
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

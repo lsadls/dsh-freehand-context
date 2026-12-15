@@ -8,4 +8,4 @@ beside the file name (`~/.dsh/fhcxt/<sessionId>/context.json`).
 
 ---
 
-[The surface and its mirror](../learn/the-surface-and-its-mirror.md) · [Reference](index.md)
+[The surface and its mirror](../learn/the-surface-and-its-mirror.md)

@@ -6,4 +6,4 @@ one `replaces` entry. Kept items carry no `text`, which the edit path reads as "
 
 ---
 
-[Folding](../learn/folding.md) · [Reference](index.md)
+[Folding](../learn/folding.md)

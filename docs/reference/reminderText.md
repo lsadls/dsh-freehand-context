@@ -29,4 +29,4 @@ outcome still print.
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

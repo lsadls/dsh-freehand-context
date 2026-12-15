@@ -18,7 +18,3 @@ Three consequences matter for every later concept: edits are **replayable** (a r
 reaches the same surface without the plugin), **visible** (the conversation shows what was kept),
 and **priced immediately** (`ctx.tokenMeter` re-prices the surface), which is what the reminder line
 reports.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

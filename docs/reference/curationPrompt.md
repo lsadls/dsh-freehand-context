@@ -14,4 +14,4 @@ history, so a plan may fold it into a newer summary instead of carrying it forev
 
 ---
 
-[Delegated curation](../learn/delegated-curation.md) · [Reference](index.md)
+[Delegated curation](../learn/delegated-curation.md)

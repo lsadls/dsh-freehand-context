@@ -31,4 +31,4 @@ Every span the hint names is therefore a span `apply` accepts.
 
 ---
 
-[Folding](../learn/folding.md) · [Reference](index.md)
+[Folding](../learn/folding.md)

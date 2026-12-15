@@ -27,7 +27,3 @@ holding exactly one summary. Keeping old summaries verbatim is what made them ac
 including the ones that name a stale path or only say `Next: none`.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
 shallow fold comes back over the line next step and pays a second cache break.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

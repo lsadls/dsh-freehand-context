@@ -6,4 +6,4 @@ number is the position plus one.
 
 ---
 
-[Blocks](../learn/blocks.md) · [Reference](index.md)
+[Blocks](../learn/blocks.md)

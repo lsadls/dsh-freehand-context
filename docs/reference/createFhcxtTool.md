@@ -6,4 +6,4 @@ returns the per-session state, `adopt(session, state, itemsJson, origin, folds)`
 
 ---
 
-[The `fhcxt` tool](../learn/the-fhcxt-tool.md) · [Reference](index.md)
+[The `fhcxt` tool](../learn/the-fhcxt-tool.md)

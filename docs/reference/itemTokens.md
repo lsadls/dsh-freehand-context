@@ -12,4 +12,4 @@ files) carry their routed cost, text nodes may be a heuristic, and this estimate
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

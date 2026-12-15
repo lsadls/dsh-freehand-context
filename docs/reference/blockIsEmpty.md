@@ -11,4 +11,4 @@ uses the same predicate for its `empty` mark, so the hint and the table agree by
 
 ---
 
-[Folding](../learn/folding.md) · [Reference](index.md)
+[Folding](../learn/folding.md)

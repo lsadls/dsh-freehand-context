@@ -16,7 +16,3 @@ judges a fold range, `lib/plan.js` validates and writes, `lib/delegate.js` asks 
 `lib/mirror.js` writes the file, `lib/tool.js` holds the `fhcxt` tool, `lib/step.js` the pre-step
 hook, `lib/state.js` holds the three state clusters, and `index.js` only assembles them and re-exports
 the public names.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

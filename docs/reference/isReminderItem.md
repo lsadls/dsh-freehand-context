@@ -11,4 +11,4 @@ reminder line this version used to write, so reminder lines were counted as surf
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md) · [Reference](index.md)
+[The reminder line](../learn/the-reminder-line.md)

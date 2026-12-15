@@ -38,4 +38,4 @@ also state its size, so the retry needs no second survey.
 
 ---
 
-[The `fhcxt` tool](../learn/the-fhcxt-tool.md) · [Reference](index.md)
+[The `fhcxt` tool](../learn/the-fhcxt-tool.md)

@@ -402,7 +402,7 @@ test('approxTokens keeps ASCII at ~4 chars per token and CJK at ~1', () => {
 
 test('the tool refuses bad folds as text instead of throwing', async () => {
   const items = surface
-  const state = { status: '' }
+  const state = freshState()
   const adopt = async () => ({ ok: true })
   const tool = createFhcxtTool({ stateFor: () => state, adopt, options: { maxItemChars: 0 } })
   const exec = { agent: { session: sessionOf(items) } }
@@ -433,7 +433,7 @@ test('a reminder block may be named in a fold, and refusals name the table size'
     { seq: 2, role: 'user', text: 'CURATE NOW over budget: x' },
     { seq: 3, role: 'assistant', text: 'done' }
   ]
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -534,7 +534,7 @@ test('a call still executing does not block a plan that keeps it', () => {
 test('overlapping folds are refused instead of silently dropping the later run', async () => {
   // `foldsToItems` keys runs by their first surface index, so the second of two overlapping runs was
   // never emitted while the reply still said `applied:`.
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -1578,7 +1578,7 @@ test('a retired snapshot leaves the plugin`s own line, a skill its name', async 
 })
 
 test('the tool apply refuses a fold over the instruction snapshot in force', async () => {
-  const state = { status: '' }
+  const state = freshState()
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
@@ -1634,4 +1634,73 @@ test('a firing reminder line carries the survey table after the trigger, and a s
 
   // Silence: no trigger and no status, so the step appends nothing and pays for no table.
   assert.deepEqual(await drive(5000, { curateAtContext: 0, curateSinceEdit: 0 }), [])
+})
+
+test('a delivered survey table arms the gate: only fhcxt apply runs until the fold lands', async () => {
+  // The table is the one input a fold needs, so a step spent on another tool pays another cache break
+  // for a table that goes stale meanwhile. The refusal carries the size so the retry needs no survey.
+  const state = freshState({ tokens: 5000 })
+  const gate = state.gate
+  assert.equal(gate.refusal('read_file', {}), null)
+  gate.arm({ blocks: 7, tokens: 5000 })
+  assert.equal(gate.refusal('fhcxt', { action: 'apply' }), null)
+  const denied = gate.refusal('read_file', {})
+  assert.match(denied, /only fhcxt apply may run after the survey table \(7 blocks, 5\.0k tok\)/)
+  assert.match(denied, /read_file is refused until the fold lands/)
+  assert.match(gate.refusal('fhcxt', { action: 'survey' }), /only fhcxt apply may run/)
+  gate.release()
+  assert.equal(gate.refusal('read_file', {}), null)
+})
+
+test('survey arms the gate and a committed apply releases it', async () => {
+  const state = freshState({ tokens: 5000 })
+  const session = mutableSession(surface)
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { ...DEFAULTS, maxItemChars: 0 }
+  })
+  const exec = { agent: { session } }
+  const surveyed = await tool.execute({ action: 'survey' }, exec)
+  assert.match(surveyed.rendered, /\nhint:folds=/)
+  assert.notEqual(state.gate.armed, null)
+  const applied = await tool.execute({ action: 'apply', folds: [[2, 2, 'note']] }, exec)
+  assert.equal(applied.ok, true)
+  assert.equal(state.gate.armed, null)
+})
+
+test('the pre-step hook retires the reminder lines already on the surface before injecting', async () => {
+  // Left to `apply`, an ignored trigger would pile up one full survey table per firing step: the
+  // plugin's own lines are dead weight the moment they have been read, so they go on the next step.
+  const items = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a'.repeat(2000), toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(2000) },
+    { seq: 4, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
+  ]
+  const state = freshState({ tokens: 5000 })
+  state.surface.view = buildItems(mutableSession(items), 0)
+  const session = mutableSession(items)
+  const appended = []
+  const append = session.append
+  session.append = (type, data, options) => {
+    appended.push({ type, data })
+    return append(type, data, options)
+  }
+  const hook = createStepHook({
+    options: { ...DEFAULTS, curateAtContext: 100, maxItemChars: 0 },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: () => {},
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  await hook({ agent: { session }, turn: 2, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
+  const texts = appended.map(entry => entry.data?.content?.[0]?.text ?? '')
+  assert.ok(texts.includes('[reminder retired: 1 message]'))
+  // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
+  assert.ok(texts.some(text => text.startsWith('<fhcxt-reminder>') && text.includes('hint:folds=')))
+  assert.notEqual(state.gate.armed, null)
 })

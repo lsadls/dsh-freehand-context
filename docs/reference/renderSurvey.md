@@ -27,4 +27,4 @@ has been measured. `state.surface.lastStepInput` supplies `request=`.
 
 ---
 
-[Blocks](../learn/blocks.md) · [Reference](index.md)
+[Blocks](../learn/blocks.md)

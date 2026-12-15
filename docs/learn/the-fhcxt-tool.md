@@ -15,11 +15,12 @@ text, so a fold is reversible without re-running anything and without maintainin
 past`recallMaxChars`is cut with a marker that names both arguments:`{seq}`for one item,`{fold}`
 for a whole fold.
 
+A delivered table arms a gate: until an `apply` lands, every other tool call is refused, and the
+refusal is the hint — the table's size, the call that was refused, and the one call that would
+work (see [`toolGate`](../reference/toolGate.md)). The table is the one input a fold needs, so a step
+spent on anything else pays another cache break for a table that goes stale meanwhile.
+
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
 the reply is the only place the model reads the outcome, so no reminder line repeats it. `before` is the
 provider's count for the request that carried the pre-edit surface; the edited surface has not been sent
 yet, so `after` is the token meter's post-edit request pressure instead of a usage report.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

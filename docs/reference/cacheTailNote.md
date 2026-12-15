@@ -10,4 +10,4 @@ reports a one-time cost rather than a duplicate send.
 
 ---
 
-[Folding](../learn/folding.md) · [Reference](index.md)
+[Folding](../learn/folding.md)

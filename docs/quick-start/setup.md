@@ -39,7 +39,7 @@ the reminder line never fires:
 
 To run it inside one preset instead of every agent, `disabled: true` the inserted entry and `insert:`
 your own under that preset's `plugins`. Every field is optional; see
-[Reference](../reference/index.md) for the full list.
+[Configuration](../reference/config.md) for the full list.
 
 ## 3. Check it runs
 
@@ -64,7 +64,3 @@ No file means the entry is not mounted: the patch failed silently, so check the 
 
 Remove the entry, or set `reminder: false` to keep the file and drop the reminder lines. Nothing already in the
 conversation changes: the mirror and the reminder lines are ordinary surface items.
-
----
-
-[Learn](../learn/index.md) · [Reference](../reference/index.md)

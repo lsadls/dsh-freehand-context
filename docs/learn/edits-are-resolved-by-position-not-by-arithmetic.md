@@ -10,7 +10,3 @@ refused over an id it never touched.
 A refusal is atomic: nothing is half-applied, and the bytes the model wrote stay in the file so the
 fixed version can be sent as a whole. The reason travels on the `fhcxt status:` line; the same
 refusal is announced once, not on every retry.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

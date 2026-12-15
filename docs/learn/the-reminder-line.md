@@ -55,12 +55,13 @@ drops every reminder the model has already read, whatever the document wrote for
 line is re-injected on the next step anyway. So `tailHint` never names one as a fold endpoint and a
 reminder inside a fold range is swallowed for free (see [Blocks](blocks.md)).
 
+The pre-step hook runs that retirement itself before it renders a fresh table, instead of waiting for
+the next `apply`: left to `apply`, an ignored trigger would pile up one full survey table per firing
+step. Only the reminder ranges of that plan are committed, so a superseded snapshot still waits for
+the edit the model asked for.
+
 The table inside the line is priced and folded as part of that one block: the next step's table lists
 the previous injection as a single `reminder` block, and retiring it removes the table with it.
 
 The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor
 reads to tell this reminder line from something the user typed.
-
----
-
-[All concepts](index.md) · [Reference](../reference/index.md)

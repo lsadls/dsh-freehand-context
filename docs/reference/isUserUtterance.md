@@ -18,4 +18,4 @@ verbatim and in order, so it is neither rewritten in place nor covered by a fold
 
 ---
 
-[Limits](../learn/limits.md) · [Reference](index.md)
+[Limits](../learn/limits.md)
