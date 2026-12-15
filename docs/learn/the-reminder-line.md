@@ -10,6 +10,9 @@ status line or a "reminder" is read as housekeeping and ignored.
 ```text
 <fhcxt-reminder>
 use fhcxt to compress now | over budget
+items=… blocks=… tok=…
+…
+hint:folds=[[from,to,"<summary>"],…]
 </fhcxt-reminder>
 ```
 
