@@ -48,3 +48,7 @@ bundle 的 `cordis.patch.yml` 会把插件条目插入 profile 根部，安装�
 ## 许可
 
 MIT
+
+## 社区
+
+[LINUX DO](https://linux.do)
