@@ -34,6 +34,8 @@ import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
 import { createCuration, estimate, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
+import { createStepHook } from '../lib/step.js'
+import { DEFAULTS } from '../lib/options.js'
 
 const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
 
@@ -1587,4 +1589,49 @@ test('the tool apply refuses a fold over the instruction snapshot in force', asy
   assert.equal(covered.ok, false)
   assert.match(covered.rendered, /fold #4-#4 covers block #4, the workspace instructions in force/)
   assert.match(covered.rendered, /5 blocks/)
+})
+
+test('a firing reminder line carries the survey table after the trigger, and a silent step appends nothing', async () => {
+  // The step that fires folds from the block map it was given: the table the model would have had to
+  // ask for arrives inside the same reminder block, so the trigger needs no `survey` round trip.
+  const items = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a'.repeat(2000), toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(2000) }
+  ]
+  const drive = async (tokens, overrides = {}) => {
+    const state = freshState({ tokens })
+    state.surface.view = buildItems(mutableSession(items), 0)
+    const appended = []
+    const session = mutableSession(items)
+    const append = session.append
+    session.append = (type, data, options) => {
+      appended.push({ type, data })
+      return append(type, data, options)
+    }
+    const hook = createStepHook({
+      options: { ...DEFAULTS, curateAtContext: 100, maxItemChars: 0, ...overrides },
+      debugOn: false,
+      debug: () => {},
+      stateFor: () => state,
+      write: () => {},
+      adopt: async () => ({ ok: true }),
+      curate: async () => ({}),
+      registerFhcxt: () => {}
+    })
+    await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
+    return appended
+  }
+
+  const firing = await drive(5000)
+  assert.equal(firing.length, 1)
+  const text = firing[0].data.content[0].text
+  assert.equal(firing[0].data.source.kind, 'fhcxt-reminder')
+  assert.match(text, /^<fhcxt-reminder>\nuse fhcxt to compress now \| over budget\n/)
+  assert.match(text, /\nitems=\d+ blocks=\d+/)
+  assert.match(text, /\nhint:folds=/)
+  assert.match(text, /\n<\/fhcxt-reminder>$/)
+
+  // Silence: no trigger and no status, so the step appends nothing and pays for no table.
+  assert.deepEqual(await drive(5000, { curateAtContext: 0, curateSinceEdit: 0 }), [])
 })

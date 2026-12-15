@@ -26,12 +26,12 @@ fold endpoint either.
 | `delegated: …`                    | what the plugin did about the fold it issued                                                                                                                         |
 | `fhcxt status: …`                 | a refusal, a file edit's `before -> after` pair, or a delegated fold's outcome, announced once; a tool `apply` reports its own pair in the reply, so it adds no line |
 
-Everything the line deliberately does not carry is in the `fhcxt survey` table the persona makes the
-next step: the foldable size, the aim, the fold spans, the biggest blocks and the per-role split.
-Printing any of them here charged every curating step for a second copy of data one call away. The
-`hint:` spans were the last to go — the survey prints the same field as its last line, and a
-compression the user asked for arrives with no reminder line at all, so the spans never needed to
-live here.
+Everything the line deliberately does not carry is in the survey table, which the pre-step hook
+appends to it inside the same tag: the foldable size, the aim, the fold spans and the per-role
+split. The table the model would have had to ask for with `fhcxt survey` is rendered on the spot, so
+a step the plugin calls to curate folds from evidence it already has instead of spending a round
+trip on a table the plugin can produce itself. A silent step carries no table either: the survey
+costs tokens on every step that carries it, so it arrives with the trigger that needs it.
 
 The trigger stays because it is the reason: a step told only "survey" has no ground for deciding
 whether to fold now, while a step told `over budget` knows the surface as a whole is too big and a
@@ -51,6 +51,9 @@ The line is an ordinary item and an ordinary block, and the plugin retires it on
 drops every reminder the model has already read, whatever the document wrote for it, because the
 line is re-injected on the next step anyway. So `tailHint` never names one as a fold endpoint and a
 reminder inside a fold range is swallowed for free (see [Blocks](blocks.md)).
+
+The table inside the line is priced and folded as part of that one block: the next step's table lists
+the previous injection as a single `reminder` block, and retiring it removes the table with it.
 
 The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor
 reads to tell this reminder line from something the user typed.

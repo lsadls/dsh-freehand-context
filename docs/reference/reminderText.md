@@ -11,6 +11,10 @@ the arguments — including the one-apply batching rule — so the reminder line
 rendering, `state.surface.view` is priced with `withPrices(..., state.reminder)`, which is what
 `curateHints` measures the growth baseline from.
 
+`reminderText` returns the trigger and the status only; the pre-step hook (`lib/step.js`) appends the
+[`renderSurvey`](renderSurvey.md) table to it, inside the same tag and after those lines, so the step
+that fires carries the block map it needs. A `null` return still means the step appends nothing.
+
 `reuse` is the second rendering of the same step, after a delegated fold: it does not advance
 `state.reminder.steps`, and it re-judges the new size only when the delegated plan was applied. The
 probe's verdict is otherwise reused, so a second rendering cannot re-arm the repeat-step timer.
