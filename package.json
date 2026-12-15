@@ -50,11 +50,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/overboming/dsh-freehand-context.git"
+    "url": "git+https://github.com/lsadls/dsh-freehand-context.git"
   },
-  "homepage": "https://github.com/overboming/dsh-freehand-context",
+  "homepage": "https://github.com/lsadls/dsh-freehand-context",
   "bugs": {
-    "url": "https://github.com/overboming/dsh-freehand-context/issues"
+    "url": "https://github.com/lsadls/dsh-freehand-context/issues"
   },
   "devDependencies": {
     "husky": "^9.1.7",
