@@ -21,8 +21,8 @@ mount:
         curateAimRatio: 0.125
 ```
 
-It brings no preset, no persona and no tool face: the profile keeps its prompt and its tools, and this
-package supplies the context file, the survey line and the `fhcxt` tool.
+It brings no preset and no persona: the profile keeps its prompt and its tools, and this package adds
+the context file, the survey message and the `fhcxt` tool.
 
 ## 2. Change the configuration
 
