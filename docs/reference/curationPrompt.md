@@ -6,7 +6,7 @@ rule is explicit: every user message stays verbatim and in order, so a user bloc
 range, and a block marked `instructions` is the workspace instructions in force, which is refused the
 same way. The rules are stated in full in the prompt itself — the auxiliary model never sees this
 package's docs or the main model's tool schema — and an existing summary is named as editable
-history, so a plan may fold it into a newer summary instead of carrying it forever.
+history, so a plan may fold it into a newer summary instead of carrying it forever. The summary it asks for states the conclusions only — no `Next:` line and no narration of what happened.
 
 ---
 

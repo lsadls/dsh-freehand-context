@@ -73,9 +73,9 @@ The inclusive **Item** seq range an edit replaces.
 _Avoid_: range, window
 
 **Summary**:
-The text a **Fold** leaves in place of its **Fold range**: a `Next:` line naming the remaining work,
-then the conclusion carrying the paths and commands it depends on. Advisory shape, never checked.
-_Avoid_: note, digest, recap
+The text a **Fold** leaves in place of its **Fold range**: the conclusions the next step needs —
+what holds now, with the paths and commands it depends on, and any work still open. No `Next:` line,
+no narration of what happened. Advisory shape, never checked.
 
 **Tail**:
 The **Blocks** below the last folded **Block**. A commit forces them to be re-sent uncached once.

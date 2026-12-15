@@ -92,7 +92,7 @@ export function createFhcxtTool({ stateFor, adopt, options }) {
         folds: {
           type: 'array',
           description:
-            'apply: one entry per `hint:` span, in the listed order, each starting at the `#a` it names and the last ending where the current step begins; an entry is [fromBlock, toBlock, summary], inclusive, covering no reminder block and no user message; `summary` = `Next:` + the conclusion; include every fold in one apply call'
+            'apply: one entry per `hint:` span, in the listed order, each starting at the `#a` it names and the last ending where the current step begins; an entry is [fromBlock, toBlock, summary], inclusive, covering no reminder block and no user message; `summary` = the conclusions only, no `Next:` line; include every fold in one apply call'
         }
       },
       required: ['action'],
