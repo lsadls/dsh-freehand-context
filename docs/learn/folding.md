@@ -20,10 +20,10 @@ name and the first sentence of its description, because a consumed skill's text 
 which skill was loaded and what it was for is worth a line. Nothing is retired before the newest copy of that kind has
 been read, because until then the old copy is what the model is working under.
 
-A summary is editable history, not evidence: it may be folded into a newer summary that carries its
-conclusions forward. That is the only way an old one leaves the request — a fold replaces blocks, so a
-summary nobody re-folds is a block that stays forever, and a run whose blocks are all folded is left
-holding exactly one summary. Keeping old summaries verbatim is what made them accumulate one per run,
-including the ones that name a stale path or only say `Next: none`.
+A summary is already the compressed form of what it replaced, so nothing folds one on its own: the
+hint and the delegated listing trim a folded block from every range endpoint, and a summary of a
+summary carries less while costing another answer. A note leaves the request only when a later fold's
+span covers it — one that sits between blocks being folded is subsumed by the range. A note no range
+ever covers therefore stays; it is small by construction, which is the cheaper side of the trade.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a
 shallow fold comes back over the line next step and pays a second cache break.

@@ -1319,6 +1319,37 @@ test('tailHint names only spans the validator accepts', () => {
   }
 })
 
+test('tailHint never asks for a summary of a summary', () => {
+  // The shape a second curation round has: every block between two user messages is the note the last
+  // fold left. Those notes are already compressed, so naming them would spend an answer on a
+  // second-generation summary that saves nothing; the run that holds only notes produces no hint.
+  const note = {
+    seq: 10,
+    role: 'user',
+    text: 'conclusions only',
+    sourceKind: 'freehand-prune',
+    replaces: [2, 9]
+  }
+  const view = [
+    { seq: 1, role: 'user', text: 'first question' },
+    note,
+    { seq: 11, role: 'user', text: 'second question' },
+    { seq: 12, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 13, role: 'tool', callId: 'c1', text: 'b'.repeat(400) }
+  ]
+  assert.equal(tailHint(view), 'hint:folds=[[4,4,"<summary>"]]')
+  assert.equal(tailHint([{ seq: 1, role: 'user', text: 'q' }, note, { seq: 11, role: 'user', text: 'q2' }]), '')
+  // Between two foldable blocks the note stays inside the span: the fold subsumes it.
+  const inside = [
+    { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
+    { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
+    { seq: 10, role: 'user', text: 'older note', sourceKind: 'freehand-prune', replaces: [3, 9] },
+    { seq: 12, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c2')] },
+    { seq: 13, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
+  ]
+  assert.equal(tailHint(inside), 'hint:folds=[[1,3,"<summary>"]]')
+})
+
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
   const wrapped = {
     getProjections: () => ({

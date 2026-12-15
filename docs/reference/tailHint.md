@@ -3,8 +3,7 @@
 `tailHint(view, table?) → string`. `hint:folds=[[a,b,"<summary>"],...]`, one entry per run when real user
 messages split the surface: each run names its first block through its last foldable block, and the
 array is the `folds` argument `apply` takes, so a caller replaces the placeholder summaries and sends
-it without deriving a boundary. Context is a summary chain,
-so a block no fold swallowed stays in the request every step; a suffix that merely reaches the survey's
+it without deriving a boundary. A block no fold swallowed stays in the request every step; a suffix that merely reaches the survey's
 `aim` keeps the oldest blocks and buys one more survey line. Each run therefore starts at its first
 foldable block.
 
@@ -23,6 +22,12 @@ block — one whose items carry no text, the `empty` mark [`survey`](renderSurve
 trimmed the same way: it is the step in flight (an assistant message with reasoning and a tool call
 but no text), so a fold over it can only produce a placeholder summary. Between two foldable blocks it
 stays inside the span. [`blockIsEmpty`](blockIsEmpty.md) is the shared predicate.
+
+A block a previous fold left — the note a committed fold or a retired snapshot wrote, the `replaces`
+items [`curateHints`](curateHints.md) already prices out of the shrinkable surface — is trimmed the
+same way: it is already compressed, so a fold of one alone buys a second-generation summary of a
+summary and saves nothing. Between two foldable blocks it stays inside the span, where a fold
+subsumes it and it leaves the request. `blocks(view)` reports this as the block's `folded` mark.
 
 A block that is illegal on its own splits the runs as well, judged by the same `foldRangeProblem` the
 `apply` path runs: the step in flight when its assistant item carries text — the model calling `fhcxt`
