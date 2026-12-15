@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- The tool gate lets every `fhcxt` call through, not only `action: "apply"`: a committed `apply` renumbers the table and a retry with the old numbers is refused with `run fhcxt survey before retrying`, so refusing that `survey` too left no legal call at all (deadlock). Other tools stay refused, the refusal now reads `only fhcxt may run after the survey table (…)`, and `docs/reference/toolGate.md` / `docs/learn/the-fhcxt-tool.md` / `AGENTS.md` state the exemption.
 - The survey line head is now `Call fhcxt apply at next step` (was `use fhcxt to compress now`), naming the tool and the action a firing step must take; `SURVEY_LINE` still accepts the old head and the older `Use fhcxt` / `[freehand]` / `CURATE` forms, so lines already on surfaces stay survey lines. Docs updated: `docs/learn/the-survey-line.md`, `docs/reference/surveyText.md`, `docs/reference/isSurveyItem.md`, `docs/quick-start/setup.md`, ADR 0004.
 
 ## [1.0.0] — 2026-12-15

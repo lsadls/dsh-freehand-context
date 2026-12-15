@@ -1635,20 +1635,45 @@ test('a firing survey line carries the survey table after the trigger, and a sil
   assert.deepEqual(await drive(5000, { curateAtContext: 0, curateSinceEdit: 0 }), [])
 })
 
-test('a delivered survey table arms the gate: only fhcxt apply runs until the fold lands', async () => {
+test('a delivered survey table arms the gate: only fhcxt runs until the fold lands', async () => {
   // The table is the one input a fold needs, so a step spent on another tool pays another cache break
   // for a table that goes stale meanwhile. The refusal carries the size so the retry needs no survey.
+  // `fhcxt` itself is never refused: a stale `apply` answers with `run fhcxt survey before retrying`,
+  // so blocking that survey would leave the model no legal call.
   const state = freshState({ tokens: 5000 })
   const gate = state.gate
   assert.equal(gate.refusal('read_file', {}), null)
   gate.arm({ blocks: 7, tokens: 5000 })
   assert.equal(gate.refusal('fhcxt', { action: 'apply' }), null)
+  assert.equal(gate.refusal('fhcxt', { action: 'survey' }), null)
+  assert.equal(gate.refusal('fhcxt', { action: 'recall', fold: 1 }), null)
   const denied = gate.refusal('read_file', {})
-  assert.match(denied, /only fhcxt apply may run after the survey table \(7 blocks, 5\.0k tok\)/)
+  assert.match(denied, /only fhcxt may run after the survey table \(7 blocks, 5\.0k tok\)/)
   assert.match(denied, /read_file is refused until the fold lands/)
-  assert.match(gate.refusal('fhcxt', { action: 'survey' }), /only fhcxt apply may run/)
   gate.release()
   assert.equal(gate.refusal('read_file', {}), null)
+})
+
+test('a stale apply tells the model to survey and that survey is still callable', async () => {
+  // The deadlock this guards: a committed apply renumbers the table, a retry with the old numbers is
+  // refused with `run fhcxt survey before retrying`, and that refusal left the gate armed. Refusing
+  // the survey too made every call illegal — the model had no move the plugin would accept.
+  const state = freshState({ tokens: 5000 })
+  const session = mutableSession(surface)
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async () => ({ ok: true }),
+    options: { ...DEFAULTS, maxItemChars: 0 }
+  })
+  const exec = { agent: { session } }
+  const surveyed = await tool.execute({ action: 'survey' }, exec)
+  assert.match(surveyed.rendered, /\nhint:folds=/)
+  const applied = await tool.execute({ action: 'apply', folds: [[2, 2, 'note']] }, exec)
+  assert.equal(applied.ok, true)
+  const retried = await tool.execute({ action: 'apply', folds: [[3, 3, 'again']] }, exec)
+  assert.equal(retried.ok, false)
+  assert.match(retried.rendered, /run fhcxt survey before retrying/)
+  assert.equal(state.gate.refusal('fhcxt', { action: 'survey' }), null)
 })
 
 test('survey arms the gate and a committed apply releases it', async () => {
