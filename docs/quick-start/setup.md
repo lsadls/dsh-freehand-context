@@ -22,13 +22,13 @@ mount:
 ```
 
 It brings no preset, no persona and no tool face: the profile keeps its prompt and its tools, and this
-package supplies the context file, the reminder line and the `fhcxt` tool.
+package supplies the context file, the survey line and the `fhcxt` tool.
 
 ## 2. Change the configuration
 
 Patch the entry by id from the profile's own layer. `config` is replaced as a whole key, so restate
 every field you keep — a line carrying only `curateAimRatio` drops `curateAtContext` back to its default of `128000` and
-the reminder line never fires:
+the survey line never fires:
 
 ```yaml
 - id: freehand-context
@@ -49,12 +49,10 @@ Start the profile and send one message. The mirror appears under the harness's h
 ls ~/.dsh/fhcxt/<sessionId>/context.json
 ```
 
-Once the surface crosses `curateAtContext`, a step carries a user-role reminder line instead:
+Once the surface crosses `curateAtContext`, a step carries a user-role survey line instead:
 
 ```text
-<fhcxt-reminder>
 use fhcxt to compress now | over budget
-</fhcxt-reminder>
 ```
 
 No file means the entry is not mounted: the patch failed silently, so check the **stderr** of
@@ -62,5 +60,5 @@ No file means the entry is not mounted: the patch failed silently, so check the 
 
 ## 4. Turn it off
 
-Remove the entry, or set `reminder: false` to keep the file and drop the reminder lines. Nothing already in the
-conversation changes: the mirror and the reminder lines are ordinary surface items.
+Remove the entry, or set `survey: false` to keep the file and drop the survey lines. Nothing already in the
+conversation changes: the mirror and the survey lines are ordinary surface items.

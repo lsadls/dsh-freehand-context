@@ -2,7 +2,7 @@
 
 The mirror watcher, the `fhcxt` `apply` action and the delegated plan all call
 `adopt(session, state, document, origin, folds)` in `lib/curation.js`. Behind it sit the surface
-rebuild, `planEdits`, `commitPlan`, the reminder baseline and the status line. Because the rules live
+rebuild, `planEdits`, `commitPlan`, the survey baseline and the status line. Because the rules live
 behind one function, they cannot differ by entry point: a user-message refusal, a pairing check or a
 renumbering report is identical whether the model edited the file, called the tool, or let an auxiliary
 model answer.

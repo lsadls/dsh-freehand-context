@@ -9,4 +9,4 @@ when no trigger fired).
 
 ---
 
-[The reminder line](../learn/the-reminder-line.md)
+[The survey line](../learn/the-survey-line.md)

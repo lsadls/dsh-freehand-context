@@ -6,7 +6,7 @@ reasoning and a tool call but no text), or a retired snapshot that left nothing 
 it can only produce a placeholder summary.
 
 [`tailHint`](tailHint.md) trims an empty block from a run's endpoints and keeps one that sits between
-two foldable blocks, the same rule it applies to a reminder block. [`renderSurvey`](renderSurvey.md)
+two foldable blocks, the same rule it applies to a survey block. [`renderSurvey`](renderSurvey.md)
 uses the same predicate for its `empty` mark, so the hint and the table agree by construction.
 
 ---

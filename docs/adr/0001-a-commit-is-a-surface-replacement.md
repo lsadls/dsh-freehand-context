@@ -5,7 +5,7 @@ replacement arguments, so no plugin can rewrite a request in flight. A fold ther
 DSH's own compaction does: `session.append('user/message', message, { surfaceOp: { op: 'replace',
 startSeq, endSeq }, sourceEventSeqs })`. Every later concept follows from this — an edit is replayable
 (a replayed session reaches the same surface without the plugin), visible (the conversation shows what
-was kept) and priced immediately by `ctx.tokenMeter`, which is what the reminder line reports.
+was kept) and priced immediately by `ctx.tokenMeter`, which is what the survey line reports.
 
 ## Considered Options
 

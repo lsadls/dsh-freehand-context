@@ -16,5 +16,5 @@ session.append('user/message', message, {
 
 Three consequences matter for every later concept: edits are **replayable** (a replayed session
 reaches the same surface without the plugin), **visible** (the conversation shows what was kept),
-and **priced immediately** (`ctx.tokenMeter` re-prices the surface), which is what the reminder line
+and **priced immediately** (`ctx.tokenMeter` re-prices the surface), which is what the survey line
 reports.

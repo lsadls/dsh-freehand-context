@@ -71,7 +71,7 @@ _Avoid_: span, window, segment
 
 **Run**:
 The consecutive **Blocks** between two **User utterances** that a **Fold range** may cover. A
-**Reminder line** at either end of a run is trimmed; one in the middle stays inside it.
+**Survey line** at either end of a run is trimmed; one in the middle stays inside it.
 _Avoid_: segment, span, chunk
 
 **Span**:
@@ -129,18 +129,18 @@ _Avoid_: auto-compaction, background fold
 
 ## Signalling
 
-**Reminder line**:
+**Survey line**:
 The one user-role **Item** the plugin appends on a step that must curate or that reports a **Status
 line**. Re-injected every step, so it is never a **Fold range** endpoint.
 _Avoid_: notice, meter, nudge, alert
 
 **Status line**:
-The `fhcxt status:` line a **Reminder line** may carry: what the last **Commit** did, or why the last
+The `fhcxt status:` line a **Survey line** may carry: what the last **Commit** did, or why the last
 edit was refused. Announced once, not on every retry.
 _Avoid_: report, log line, feedback
 
 **Trigger**:
-The condition that makes a **Reminder line** appear. Two named ones, and they ask for different work.
+The condition that makes a **Survey line** appear. Two named ones, and they ask for different work.
 _Avoid_: condition, rule
 
 **Budget**:
@@ -166,6 +166,6 @@ The **Block** table, its size summary and the **Fold shape**, printed on demand.
 _Avoid_: report, listing, map
 
 **Step**:
-One request/response cycle. The **Reminder line** counts its own steps, because the host's step
+One request/response cycle. The **Survey line** counts its own steps, because the host's step
 counter restarts every turn.
 _Avoid_: round, iteration, cycle

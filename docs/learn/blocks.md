@@ -1,11 +1,11 @@
 # Blocks
 
 Curation reasons in **blocks**, not items: an assistant tool call plus every result answering it is
-one block, because a span may not separate them. Reminder lines are blocks too, but the plugin
-retires them itself: `planEdits` drops every reminder the model has already read, whether or not the
+one block, because a span may not separate them. Survey lines are blocks too, but the plugin
+retires them itself: `planEdits` drops every survey line the model has already read, whether or not the
 document kept it, because the line is re-injected every step and an old copy can never be needed
-again. `tailHint` therefore trims a reminder block from a run's endpoints — an entry spent on one
-buys a summary of a line that is already gone — and a reminder sitting between two foldable blocks
+again. `tailHint` therefore trims a survey block from a run's endpoints — an entry spent on one
+buys a summary of a line that is already gone — and a survey block sitting between two foldable blocks
 stays inside the span and is swallowed for free. A plugin note is a block
 as well and folds like any other: the table marks it ` note`, never ` user`, because `user` marks the
 user utterances a fold has to go around, and a note is editable history. `fhcxt` numbers blocks in
@@ -13,7 +13,7 @@ table order; the delegated prompt and the survey table use the same numbers, so 
 correctly folds the intended span.
 
 `lib/blocks.js` owns the block: `blocks(view)` derives one object per block (`number`, `items`, `seqs`,
-`tokens`, and the `reminder` / `empty` / `user` / `authority` marks) so the survey, the delegated
+`tokens`, and the `survey` / `empty` / `user` / `authority` marks) so the survey, the delegated
 listing, the hint and the legality check read the same facts instead of re-deriving them from a slice.
 `foldRangeProblem` is the one legality judgement a fold range crosses — endpoints in table order, no
 user message, no instruction snapshot in

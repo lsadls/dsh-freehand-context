@@ -1,6 +1,6 @@
 # apply
 
-`apply(ctx, config) → void`. The Host entry: mounts the mirror, the reminder line, the `fhcxt` tool, and
+`apply(ctx, config) → void`. The Host entry: mounts the mirror, the survey line, the `fhcxt` tool, and
 the optional delegation.
 
 ---

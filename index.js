@@ -1,5 +1,5 @@
 /**
- * Freehand context: the conversation as a file the model can edit, plus a reminder line on the steps
+ * Freehand context: the conversation as a file the model can edit, plus a survey line on the steps
  * that must curate or that report a status.
  *
  * This is the DeepSeek Harness port of Microsoft Research's Freehand harness (arXiv:2612.02442).
@@ -15,7 +15,7 @@
  * visible in the UI, and priced by the host's `tokenMeter`, so the model sees its own context shrink in the
  * very next step.
  *
- * On a step that must curate or that reports a status, one user-role reminder line is appended: the
+ * On a step that must curate or that reports a status, one user-role survey line is appended: the
  * call and the trigger, or the edit status. The size, the aim and the fold spans are left to `survey`,
  * which the persona makes next. It is a normal message, so the model may keep it, shorten it, or prune
  * it like anything else in its context; a silent step appends nothing.
@@ -48,9 +48,9 @@ import { createFhcxtTool } from './lib/tool.js'
 export const name = 'freehand-context'
 
 /**
- * Register the editable-context mirror and the reminder for every agent in this composition.
+ * Register the editable-context mirror and the survey line for every agent in this composition.
  * @param ctx - preset-scoped plugin context; listeners are disposed with it.
- * @param config - file placement and reminder options.
+ * @param config - file placement and survey options.
  */
 export function apply(ctx, config = {}) {
   const states = new WeakMap()
@@ -190,7 +190,7 @@ export {
   approxTokens,
   contextBreakdown,
   instructionAuthority,
-  isReminderItem,
+  isSurveyItem,
   itemTokens,
   pricedToken,
   resolveContextPath,
@@ -199,5 +199,5 @@ export {
 export { createFhcxtTool } from './lib/tool.js'
 export { curationPrompt, foldsToItems, parseCurationPlan, summaryTiersText } from './lib/prompt.js'
 export { planEdits } from './lib/plan.js'
-export { curateHints, curateReason, reminderText } from './lib/reminder.js'
+export { curateHints, curateReason, surveyText } from './lib/surveyText.js'
 export { renderSurvey } from './lib/survey.js'

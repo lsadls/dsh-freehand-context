@@ -1,11 +1,11 @@
 # The `fhcxt` tool
 
 The same edits, available to the model inside the step: `action="survey"` prints the block table, its size summary,
-the size, the aim and the `hint:` fold spans — all of it also arrives with the reminder line, so a firing
+the size, the aim and the `hint:` fold spans — all of it also arrives with the survey line, so a firing
 step needs no `survey` call of its own — and `action="apply"` commits `folds` in one write. Refusals name what to fix and the
 table's current size, so a retry does not need another survey. A fold is not incremental: it
 replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
-would carry belong to a table that no longer exists. The reminder line asks for one `apply` call carrying
+would carry belong to a table that no longer exists. The survey line asks for one `apply` call carrying
 every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
 than resolved against the moved blocks, and the refusal names the shift each folded span caused
 (`#a-#b moved up by b-a`) so a retry does not have to re-read the table for it. Nothing prunes tool results the model
@@ -21,6 +21,6 @@ work (see [`toolGate`](../reference/toolGate.md)). The table is the one input a 
 spent on anything else pays another cache break for a table that goes stale meanwhile.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
-the reply is the only place the model reads the outcome, so no reminder line repeats it. `before` is the
+the reply is the only place the model reads the outcome, so no survey line repeats it. `before` is the
 provider's count for the request that carried the pre-edit surface; the edited surface has not been sent
 yet, so `after` is the token meter's post-edit request pressure instead of a usage report.

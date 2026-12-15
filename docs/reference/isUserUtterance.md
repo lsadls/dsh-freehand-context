@@ -1,6 +1,6 @@
 # isUserUtterance
 
-`isUserUtterance(item) → boolean`. True for a real user message: role `user`, not a reminder line, and
+`isUserUtterance(item) → boolean`. True for a real user message: role `user`, not a survey line, and
 `sourceKind` absent or `'user'`. The host stamps every user-role message with `source.kind` — `user` for
 the person at the keyboard, anything else (`agent-instructions`, `skill-invocation`, `runtime-context`,
 the plugin's own notes) for a snapshot some component injected — so the test is that stamp, not a list

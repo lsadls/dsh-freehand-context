@@ -18,12 +18,12 @@ import {
   planEdits,
   approxTokens,
   itemTokens,
-  isReminderItem,
+  isSurveyItem,
   tailHint,
   renderSurvey,
   resolveContextPath,
   createFhcxtTool,
-  reminderText,
+  surveyText,
   parseCurationPlan,
   curationPrompt,
   contextBreakdown,
@@ -35,7 +35,7 @@ import { createState } from '../lib/state.js'
 import { createCuration, estimate, record } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
 import { createStepHook } from '../lib/step.js'
-import { DEFAULTS } from '../lib/options.js'
+import { DEFAULTS, resolveOptions } from '../lib/options.js'
 
 const call = (id, name = 'rg') => ({ id, name, arguments: '{}' })
 
@@ -58,9 +58,9 @@ const freshState = ({
     sessionProjections: null,
     seq: 0
   })
-  state.reminder.tokens = tokens
-  state.reminder.nodes = nodes
-  state.reminder.breakdown = breakdown
+  state.survey.tokens = tokens
+  state.survey.nodes = nodes
+  state.survey.breakdown = breakdown
   state.surface.view = view
   state.status.text = status
   state.status.fresh = fresh
@@ -146,7 +146,7 @@ const known = new Set(surface.map(item => item.seq))
 test('blockRanges groups a call with its results and breaks on an unanswered call', () => {
   const paired = blockRanges(surface)
   assert.equal(paired.length, 4)
-  assert.deepEqual(paired[1], { start: 1, end: 2, reminder: false })
+  assert.deepEqual(paired[1], { start: 1, end: 2, survey: false })
 
   const broken = blockRanges([
     { seq: 1, role: 'assistant', text: '', toolCalls: [call('c1')] },
@@ -155,28 +155,28 @@ test('blockRanges groups a call with its results and breaks on an unanswered cal
   assert.equal(broken.length, 2)
 })
 
-test('blockRanges flags a reminder line but not ordinary user text', () => {
-  assert.equal(isReminderItem({ seq: 1, role: 'user', text: 'CURATE NOW over budget: x' }), true)
-  assert.equal(isReminderItem({ seq: 2, role: 'user', text: 'go' }), false)
-  assert.equal(isReminderItem({ seq: 3, role: 'assistant', text: 'CURATE NOW x' }), false)
+test('blockRanges flags a survey line but not ordinary user text', () => {
+  assert.equal(isSurveyItem({ seq: 1, role: 'user', text: 'CURATE NOW over budget: x' }), true)
+  assert.equal(isSurveyItem({ seq: 2, role: 'user', text: 'go' }), false)
+  assert.equal(isSurveyItem({ seq: 3, role: 'assistant', text: 'CURATE NOW x' }), false)
   assert.deepEqual(blockRanges([{ seq: 1, role: 'user', text: 'CURATE status: ok' }]), [
-    { start: 0, end: 0, reminder: true }
+    { start: 0, end: 0, survey: true }
   ])
 })
 
-test('the reminder line head is a reminder line, so it is never counted as evidence', () => {
-  // The reminder line is an instruction, not a bare tool name; a regex anchored on a colon missed every
-  // reminder line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
+test('the survey line head is a survey line, so it is never counted as evidence', () => {
+  // The survey line is an instruction, not a bare tool name; a regex anchored on a colon missed every
+  // survey line and let it into `curateHints` and `tailHint` as if the user had said it. `Use fhcxt`
   // stays recognised for old surfaces.
   assert.equal(
-    isReminderItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
+    isSurveyItem({ seq: 1, role: 'user', text: 'use fhcxt to compress now | over budget: 120,000; aim: 500' }),
     true
   )
-  assert.equal(isReminderItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
-  // The tag the plugin wraps its own message in: still a reminder line, and so is the untagged form an
-  // older surface carries.
+  assert.equal(isSurveyItem({ seq: 2, role: 'user', text: 'use fhcxt to compress now' }), true)
+  // Historical: the wrapper tag the plugin used to wrap its own message in. An older surface still
+  // carries it, so a tagged line stays a survey line.
   assert.equal(
-    isReminderItem({
+    isSurveyItem({
       seq: 5,
       role: 'user',
       text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>'
@@ -184,12 +184,12 @@ test('the reminder line head is a reminder line, so it is never counted as evide
     true
   )
   assert.equal(
-    isReminderItem({ seq: 6, role: 'user', text: '<fhcxt-reminder>\nfhcxt status: done\n</fhcxt-reminder>' }),
+    isSurveyItem({ seq: 6, role: 'user', text: '<fhcxt-reminder>\nfhcxt status: done\n</fhcxt-reminder>' }),
     true
   )
-  assert.equal(isReminderItem({ seq: 7, role: 'user', text: '<fhcxt-reminder>go</fhcxt-reminder>' }), false)
-  assert.equal(isReminderItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
-  assert.equal(isReminderItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
+  assert.equal(isSurveyItem({ seq: 7, role: 'user', text: '<fhcxt-reminder>go</fhcxt-reminder>' }), false)
+  assert.equal(isSurveyItem({ seq: 3, role: 'user', text: 'Use fhcxt | over budget: 120,000; aim: 500' }), true)
+  assert.equal(isSurveyItem({ seq: 4, role: 'user', text: 'use fhcxt to compress nowish, not the tool' }), false)
 })
 
 test('foldsToItems emits {seq} for kept items and one replaces entry per run', () => {
@@ -424,11 +424,11 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
   assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
 })
 
-test('a reminder block may be named in a fold, and refusals name the table size', async () => {
-  // A reminder line is re-injected every step and `planEdits` retires it on its own, so naming one
+test('a survey block may be named in a fold, and refusals name the table size', async () => {
+  // A survey line is re-injected every step and `planEdits` retires it on its own, so naming one
   // is legal though unnecessary. A refusal still carries the table's size: the retry cannot spend a survey
   // round trip on learning it, because that survey is itself two new blocks.
-  const withReminder = [
+  const withSurvey = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'user', text: 'CURATE NOW over budget: x' },
     { seq: 3, role: 'assistant', text: 'done' }
@@ -439,32 +439,32 @@ test('a reminder block may be named in a fold, and refusals name the table size'
     adopt: async () => ({ ok: true }),
     options: { maxItemChars: 0 }
   })
-  const exec = { agent: { session: sessionOf(withReminder) } }
+  const exec = { agent: { session: sessionOf(withSurvey) } }
 
-  const onReminder = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
-  assert.equal(onReminder.ok, true)
+  const onSurvey = await tool.execute({ action: 'apply', folds: [[2, 2, 'next: x']] }, exec)
+  assert.equal(onSurvey.ok, true)
 
   const outside = await tool.execute({ action: 'apply', folds: [[1, 99, 'next: x']] }, exec)
   assert.equal(outside.ok, false)
-  assert.match(outside.rendered, /3 blocks, 1 of them reminder lines/)
+  assert.match(outside.rendered, /3 blocks, 1 of them survey lines/)
 })
 
-test('a reminder line inside a fold range is legal', async () => {
-  // A reminder line is re-injected every step, so a span that covers one is swallowed for free.
-  const withReminder = [
+test('a survey line inside a fold range is legal', async () => {
+  // A survey line is re-injected every step, so a span that covers one is swallowed for free.
+  const withSurvey = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'assistant', text: 'a', toolCalls: [call('c1')] },
     { seq: 3, role: 'tool', callId: 'c1', text: 'out' },
     { seq: 4, role: 'user', text: 'CURATE NOW over budget: x' },
     { seq: 5, role: 'assistant', text: 'done' }
   ]
-  const state = freshState({ view: withReminder })
+  const state = freshState({ view: withSurvey })
   const tool = createFhcxtTool({
     stateFor: () => state,
     adopt: async () => ({ ok: true }),
     options: { maxItemChars: 0 }
   })
-  const exec = { agent: { session: sessionOf(withReminder) } }
+  const exec = { agent: { session: sessionOf(withSurvey) } }
   const spanning = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
   assert.equal(spanning.ok, true)
   assert.deepEqual(state.foldedTable, { blocks: 4, spans: [[2, 4]] })
@@ -501,7 +501,7 @@ test('every bad fold is named in one refusal, with the table size', async () => 
   assert.match(refused.rendered, /covers user message block #1/)
   assert.match(refused.rendered, /empty summary/)
   assert.match(refused.rendered, /outside the block table/)
-  assert.match(refused.rendered, /3 blocks, 0 of them reminder lines/)
+  assert.match(refused.rendered, /3 blocks, 0 of them survey lines/)
 })
 
 test('a call still executing does not block a plan that keeps it', () => {
@@ -559,8 +559,8 @@ test('overlapping folds are refused instead of silently dropping the later run',
   assert.match(overlap.rendered, /#1-#3 and #2-#4 overlap/)
 })
 
-test('an executing call is allowed even when a reminder line follows it', () => {
-  // The newest assistant item is not always the last item: a reminder line can be appended after the call
+test('an executing call is allowed even when a survey line follows it', () => {
+  // The newest assistant item is not always the last item: a survey line can be appended after the call
   // the current turn is running. Keying the exemption on the literal last item refused those folds.
   const view = [
     { seq: 1, role: 'assistant', text: 'a', toolCalls: [call('old')] },
@@ -574,13 +574,13 @@ test('an executing call is allowed even when a reminder line follows it', () => 
     knownSeqs: new Set([1, 2, 3, 4])
   })
   assert.equal(plan.reject, undefined)
-  // The reminder line after the call is retired on a range of its own, so the fold the model asked
+  // The survey line after the call is retired on a range of its own, so the fold the model asked
   // for is the only `freehand-prune` one.
   assert.deepEqual(
     plan.ranges.map(range => [range.startSeq, range.endSeq, range.auto]),
     [
       [1, 2, undefined],
-      [4, 4, 'reminder']
+      [4, 4, 'survey']
     ]
   )
 })
@@ -588,19 +588,19 @@ test('an executing call is allowed even when a reminder line follows it', () => 
 test('tailHint names the foldable span without a cache figure', () => {
   // The hint is the span only: a token figure beside it was one more number to reconcile with the
   // survey, and the model acts on the span.
-  const withReminder = [
+  const withSurvey = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'user', text: `CURATE NOW x ${'c'.repeat(400)}` }
   ]
-  // A reminder block is never an endpoint: the plugin retires it on its own, so naming it in the hint
+  // A survey block is never an endpoint: the plugin retires it on its own, so naming it in the hint
   // would spend a fold entry on a line that is already gone. It stays inside the run instead.
-  assert.equal(tailHint(withReminder), 'hint:folds=[[1,1,"<summary>"]]')
+  assert.equal(tailHint(withSurvey), 'hint:folds=[[1,1,"<summary>"]]')
 })
 
-test('tailHint names no reminder block even when the reminder ends the table', () => {
-  // The reminder the model is answering sits after the user message that split the table: without the
-  // trim the hint would be `[[2,3]]`, a fold whose only gain is the reminder line the plugin drops.
+test('tailHint names no survey block even when the survey ends the table', () => {
+  // The survey the model is answering sits after the user message that split the table: without the
+  // trim the hint would be `[[2,3]]`, a fold whose only gain is the survey line the plugin drops.
   const view = [
     { seq: 1, role: 'user', text: 'do the thing' },
     { seq: 2, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
@@ -608,12 +608,12 @@ test('tailHint names no reminder block even when the reminder ends the table', (
     { seq: 4, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
   ]
   assert.equal(tailHint(view), 'hint:folds=[[2,2,"<summary>"]]')
-  // A run that holds nothing but reminder lines has no fold to name at all.
+  // A run that holds nothing but survey lines has no fold to name at all.
   assert.equal(tailHint([{ seq: 1, role: 'user', text: 'fhcxt status: context edit applied: 1 change' }]), '')
 })
 
-test('planEdits retires a reminder line the model never mentioned', () => {
-  // A reminder line is the plugin's own and is re-injected every step, so the plugin drops it instead
+test('planEdits retires a survey line the model never mentioned', () => {
+  // A survey line is the plugin's own and is re-injected every step, so the plugin drops it instead
   // of asking the model to fold it: the retirement is automatic, the note says what it retired, and a
   // model that keeps or rewrites the line cannot keep it alive.
   const view = [
@@ -626,11 +626,11 @@ test('planEdits retires a reminder line the model never mentioned', () => {
   assert.equal(untouched.reject, undefined)
   assert.equal(untouched.ranges.length, 1)
   assert.deepEqual(untouched.ranges[0].seqs, [3])
-  assert.equal(untouched.ranges[0].auto, 'reminder')
+  assert.equal(untouched.ranges[0].auto, 'survey')
   assert.equal(untouched.ranges[0].text, '')
   const rewritten = planEdits({
     view,
-    document: { items: [{ seq: 1 }, { seq: 2 }, { seq: 3, text: 'keep this reminder' }] },
+    document: { items: [{ seq: 1 }, { seq: 2 }, { seq: 3, text: 'keep this survey' }] },
     knownSeqs
   })
   assert.equal(rewritten.reject, undefined)
@@ -638,7 +638,7 @@ test('planEdits retires a reminder line the model never mentioned', () => {
   assert.equal(rewritten.ranges[0].text, '')
 })
 
-test('a retired reminder line is committed as the plugin`s own collapse', async () => {
+test('a retired survey line is committed as the plugin`s own collapse', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
   const session = mutableSession([
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
@@ -667,16 +667,16 @@ test('a retired reminder line is committed as the plugin`s own collapse', async 
     texts.some(text => text.includes('use fhcxt to compress now')),
     false
   )
-  assert.ok(texts.includes('[reminder retired: 1 message]'))
+  assert.ok(texts.includes('[survey retired: 1 message]'))
   const last = session.eventAt(session.seq - 1).data
   const source = last.source ?? last.message.source
   assert.equal(source.kind, 'freehand-collapse')
-  assert.match(source.summary, /reminder line retired by the plugin/)
+  assert.match(source.summary, /retired by the plugin/)
 })
 
 test('survey prints the fold spans last, so a fold needs no boundary derived from the table', () => {
-  // The reminder line names the trigger only, so the survey is where the spans and the size are read — and a
-  // compression the user asked for arrives with no reminder line at all.
+  // The survey line names the trigger only, so the survey is where the spans and the size are read — and a
+  // compression the user asked for arrives with no survey line at all.
   const view = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
@@ -715,15 +715,15 @@ test('the survey hint is the folds argument apply takes', async () => {
   assert.equal(applied.ok, true)
 })
 
-test('survey carries the size and the aim, so the reminder line names only the trigger', () => {
-  // A curating step reads one table instead of reconciling a number on the reminder line with a second
+test('survey carries the size and the aim, so the survey line names only the trigger', () => {
+  // A curating step reads one table instead of reconciling a number on the survey line with a second
   // copy in the survey: `context=` is the size the trigger fired at and `aim=` the target it implies.
   const view = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) }
   ]
   const state = freshState({ tokens: 120000 })
-  state.reminder.verdict = { reasons: ['over budget'], atHit: true, aim: 500 }
+  state.survey.verdict = { reasons: ['over budget'], atHit: true, aim: 500 }
   const text = renderSurvey({ session: sessionOf(view), state, options: { maxItemChars: 0 } })
   assert.match(text, /^context=120k aim=500$/m)
   // No verdict yet: the size still prints, the target does not.
@@ -732,7 +732,7 @@ test('survey carries the size and the aim, so the reminder line names only the t
 })
 
 test('survey names the block count beside the item count', () => {
-  // `items=` counts surface items with reminder lines removed while block numbers include them, so the
+  // `items=` counts surface items with survey lines removed while block numbers include them, so the
   // two numbers differ; a model reading `items=` as the block count folds one block too far.
   const lines = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } }).split(
     '\n'
@@ -740,7 +740,7 @@ test('survey names the block count beside the item count', () => {
   assert.match(lines[0], /^items=5 blocks=4 tok=/)
 })
 
-test('survey marks real user messages, plugin notes, reminder and empty blocks in the table', () => {
+test('survey marks real user messages, plugin notes, survey and empty blocks in the table', () => {
   // A fold note is user-role but editable history: `isUserUtterance` excludes it, so the table
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
   // One mark per block line replaces the `user:`/`note:` listings, which re-printed seqs and sizes.
@@ -754,14 +754,14 @@ test('survey marks real user messages, plugin notes, reminder and empty blocks i
   assert.match(text, /^#1 1 \S+ user task$/m)
   assert.match(text, /^#2 2 \S+ note Next: x/m)
   assert.match(text, /^#3 3 0 empty$/m)
-  assert.match(text, /^#4 4 \S+ reminder Use fhcxt/m)
+  assert.match(text, /^#4 4 \S+ survey Use fhcxt/m)
   assert.doesNotMatch(text, /not foldable/)
   assert.doesNotMatch(text, /, drop\)/)
 })
 
-test('the folds schema carries the one-apply batching rule, not the description or the reminder line', async () => {
-  // The reminder line is short and the tool's own schema carries the arguments. Batching lives in the
-  // folds parameter description, where a caller already reads the shape, not in the per-step reminder line.
+test('the folds schema carries the one-apply batching rule, not the description or the survey line', async () => {
+  // The survey line is short and the tool's own schema carries the arguments. Batching lives in the
+  // folds parameter description, where a caller already reads the shape, not in the per-step survey line.
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
   assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
@@ -772,7 +772,7 @@ test('the folds schema carries the one-apply batching rule, not the description 
   assert.match(tool.parameters.properties.folds.description, /no user message/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const line = reminderText({ state, options })
+  const line = surveyText({ state, options })
   assert.doesNotMatch(line, /send every fold in one apply call/)
 })
 
@@ -896,7 +896,7 @@ test('survey ignores folds and says so', async () => {
   assert.doesNotMatch(quiet.rendered, /read-only/)
 })
 
-test('the reminder names the tool and the span it asks for', () => {
+test('the survey line names the tool and the span it asks for', () => {
   const state = () =>
     freshState({
       tokens: 120000,
@@ -906,51 +906,48 @@ test('the reminder names the tool and the span it asks for', () => {
       ]
     })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  const first = reminderText({ state: state(), options })
-  // A user turn that names the tool: the arguments live in the tool's own schema, so the reminder line does
+  const first = surveyText({ state: state(), options })
+  // A user turn that names the tool: the arguments live in the tool's own schema, so the survey line does
   // not repeat them, and it carries no path the tool can find by itself.
-  assert.equal(first, '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>')
-  // `reminder` is not in the list any more: the wrapper tag is the one place the word belongs.
+  assert.equal(first, 'use fhcxt to compress now | over budget')
+  // The line is the trigger alone: the table, the aim and the hint are the survey's own text.
   assert.doesNotMatch(first, /session_log|CURATE|file:|re-sent|aim:|hint:/)
   // No once-per-session explanation either: the tool's description carries the contract.
   const same = state()
-  same.reminder.tokens += 40000
-  const again = reminderText({ state: same, options })
-  assert.match(again, /^<fhcxt-reminder>\nuse fhcxt to compress now \|/)
+  same.survey.tokens += 40000
+  const again = surveyText({ state: same, options })
+  assert.match(again, /^use fhcxt to compress now \|/)
 })
 
-test('a recorded measurement is a number, and the reminder line fires from it', () => {
+test('a recorded measurement is a number, and the survey line fires from it', () => {
   // `record` stores the number, not the measurement object. Reading `.contextTokens` off it produced
-  // `NaN`, which silenced every trigger and left the reminder line out of every step after the split.
+  // `NaN`, which silenced every trigger and left the survey line out of every step after the split.
   const state = freshState({ view: [{ seq: 1, role: 'user', text: 'hello' }] })
   record(state, { contextTokens: 120000 })
-  assert.equal(state.reminder.tokens, 120000)
+  assert.equal(state.survey.tokens, 120000)
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.match(
-    reminderText({ state, options }),
-    /^<fhcxt-reminder>\nuse fhcxt to compress now \| over budget\n<\/fhcxt-reminder>$/
-  )
+  assert.match(surveyText({ state, options }), /^use fhcxt to compress now \| over budget$/)
   // A heuristic measurement is not a reason to nag: it is marked and stays silent.
   record(state, { contextTokens: 120000, estimated: true })
-  assert.equal(reminderText({ state, options }), null)
+  assert.equal(surveyText({ state, options }), null)
 })
 
 test('a refusal the model has already read is announced once, not every step', () => {
   // A model that keeps resending the same bad edit re-runs `adopt` every step; a status line that
-  // never changes is read as housekeeping and costs a reminder line per step, so the second identical
+  // never changes is read as housekeeping and costs a survey line per step, so the second identical
   // refusal stays silent. A different refusal, or any status after a real edit, shows again.
   const state = () => freshState({ tokens: 100, view: [{ seq: 1, role: 'user', text: 'hello' }] })
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const first = state()
   first.status.set('context edit not applied: Item 8 was added after the mirror you read was written; run fhcxt survey')
-  assert.match(reminderText({ state: first, options }), /^<fhcxt-reminder>\nfhcxt status: context edit not applied/)
-  assert.equal(reminderText({ state: first, options }), null)
+  assert.match(surveyText({ state: first, options }), /^fhcxt status: context edit not applied/)
+  assert.equal(surveyText({ state: first, options }), null)
   first.status.set('context edit not applied: item 9 is not in your context')
-  assert.match(reminderText({ state: first, options }), /item 9 is not in your context/)
+  assert.match(surveyText({ state: first, options }), /item 9 is not in your context/)
   // A success is never suppressed: the same fold can land twice in one session.
   first.status.set('context edit applied: 1 change')
-  assert.match(reminderText({ state: first, options }), /context edit applied/)
-  assert.match(reminderText({ state: first, options }), /context edit applied/)
+  assert.match(surveyText({ state: first, options }), /context edit applied/)
+  assert.match(surveyText({ state: first, options }), /context edit applied/)
 })
 
 test('`recall` lists folds from the session log and returns their originals', async () => {
@@ -1103,8 +1100,8 @@ test('adopt commits a fold through the same seam a file edit uses', async () => 
   assert.match(state.status.text, /^context edit applied: 1 change/)
   assert.equal(state.status.count, 1)
   // The baseline is re-armed: the recorded usage describes the request made before this edit.
-  assert.equal(state.reminder.baselineStale, true)
-  assert.equal(state.reminder.baselineTokens, null)
+  assert.equal(state.survey.baselineStale, true)
+  assert.equal(state.survey.baselineTokens, null)
   assert.equal(state.surface.lastStepInput, 0)
 
   // The mirror is the post-edit surface: the span became one item, the rest kept their seqs.
@@ -1124,7 +1121,7 @@ test('adopt commits a fold through the same seam a file edit uses', async () => 
   assert.equal(JSON.parse(readFileSync(state.path, 'utf8')).items.length, 4)
 })
 
-test('a tool `apply` reports its own before -> after, and no reminder line repeats it', async () => {
+test('a tool `apply` reports its own before -> after, and no survey line repeats it', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
   const session = mutableSession(surface)
   const state = createState({
@@ -1146,14 +1143,14 @@ test('a tool `apply` reports its own before -> after, and no reminder line repea
   const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
   const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
   assert.equal(result.ok, true)
-  // The reply itself carries both numbers: the reminder line would be a second copy of them.
+  // The reply itself carries both numbers: the survey line would be a second copy of them.
   assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
   assert.equal(state.status.fresh, false)
   // The usage report that measures the edited surface records the size but publishes no status line.
   assert.deepEqual(state.status.resolveEdit(11960), { text: null })
   assert.equal(state.status.fresh, false)
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
-  assert.equal(reminderText({ state, options }), null)
+  assert.equal(surveyText({ state, options }), null)
 })
 
 test('the apply reply prices `after` with the token meter request pressure, not the surface-only size', async () => {
@@ -1179,7 +1176,7 @@ test('the apply reply prices `after` with the token meter request pressure, not 
   assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 11,960 context tokens.')
 })
 
-test('a file edit still announces its before -> after in the reminder line', () => {
+test('a file edit still announces its before -> after in the survey line', () => {
   const state = freshState()
   state.status.awaitEdit({ before: 66238, changes: 15, origin: 'file', folds: null, announce: false })
   assert.deepEqual(state.status.resolveEdit(11960), {
@@ -1188,8 +1185,8 @@ test('a file edit still announces its before -> after in the reminder line', () 
   assert.equal(state.status.fresh, true)
   const options = { curateAtContext: 100000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   assert.equal(
-    reminderText({ state, options }),
-    '<fhcxt-reminder>\nfhcxt status: context edit applied: 15 changes, 66,238 -> 11,960 context tokens.\n</fhcxt-reminder>'
+    surveyText({ state, options }),
+    'fhcxt status: context edit applied: 15 changes, 66,238 -> 11,960 context tokens.'
   )
 })
 
@@ -1209,7 +1206,7 @@ test('itemTokens counts the arguments of a tool call, not only its text', () => 
 
 test('tailHint lists foldable runs between protected user messages', () => {
   // A suffix fold keeps the oldest blocks in the request and re-sends them every step, so a start
-  // derived from the aim only buys one more reminder line; a user message is never foldable, so it splits
+  // derived from the aim only buys one more survey line; a user message is never foldable, so it splits
   // the hint instead of being named as part of a range.
   const view = [
     { seq: 1, role: 'user', text: 'a'.repeat(4000) },
@@ -1224,7 +1221,7 @@ test('tailHint lists foldable runs between protected user messages', () => {
 test('tailHint trims an empty block from a run endpoint but keeps one inside the span', () => {
   // A block whose items carry no text is the step in flight (reasoning plus a tool call, no text), so
   // a fold over it can only produce a placeholder summary; it is trimmed from the run's endpoints the
-  // way a reminder block is. Between two foldable blocks it stays inside the span and is swallowed
+  // way a survey block is. Between two foldable blocks it stays inside the span and is swallowed
   // for free.
   const endpoint = [
     { seq: 1, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
@@ -1304,11 +1301,11 @@ test('survey prices its table and role split from the measured nodes', () => {
   })
   const text = renderSurvey({ session: sessionOf(surface), state })
   // Items 3 and 5 are the measured ones: the block table and the role split must use the node price;
-  // before this, only the reminder line was priced and survey reported estimates.
+  // before this, only the survey line was priced and survey reported estimates.
   assert.match(text, /^#2 2-3 4\.3k/m)
   assert.match(text, /^#4 5 1\.2k/m)
   assert.match(text, /tool=1\/4\.3k/)
-  const total = withPrices(surface, state.reminder).reduce(
+  const total = withPrices(surface, state.survey).reduce(
     (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),
     0
   )
@@ -1591,9 +1588,9 @@ test('the tool apply refuses a fold over the instruction snapshot in force', asy
   assert.match(covered.rendered, /5 blocks/)
 })
 
-test('a firing reminder line carries the survey table after the trigger, and a silent step appends nothing', async () => {
+test('a firing survey line carries the survey table after the trigger, and a silent step appends nothing', async () => {
   // The step that fires folds from the block map it was given: the table the model would have had to
-  // ask for arrives inside the same reminder block, so the trigger needs no `survey` round trip.
+  // ask for arrives inside the same survey block, so the trigger needs no `survey` round trip.
   const items = [
     { seq: 1, role: 'user', text: 'go' },
     { seq: 2, role: 'assistant', text: 'a'.repeat(2000), toolCalls: [call('c1')] },
@@ -1626,11 +1623,10 @@ test('a firing reminder line carries the survey table after the trigger, and a s
   const firing = await drive(5000)
   assert.equal(firing.length, 1)
   const text = firing[0].data.content[0].text
-  assert.equal(firing[0].data.source.kind, 'fhcxt-reminder')
-  assert.match(text, /^<fhcxt-reminder>\nuse fhcxt to compress now \| over budget\n/)
+  assert.equal(firing[0].data.source.kind, 'fhcxt-survey')
+  assert.match(text, /^use fhcxt to compress now \| over budget\n/)
   assert.match(text, /\nitems=\d+ blocks=\d+/)
   assert.match(text, /\nhint:folds=/)
-  assert.match(text, /\n<\/fhcxt-reminder>$/)
 
   // Silence: no trigger and no status, so the step appends nothing and pays for no table.
   assert.deepEqual(await drive(5000, { curateAtContext: 0, curateSinceEdit: 0 }), [])
@@ -1669,7 +1665,7 @@ test('survey arms the gate and a committed apply releases it', async () => {
   assert.equal(state.gate.armed, null)
 })
 
-test('the pre-step hook retires the reminder lines already on the surface before injecting', async () => {
+test('the pre-step hook retires the survey lines already on the surface before injecting', async () => {
   // Left to `apply`, an ignored trigger would pile up one full survey table per firing step: the
   // plugin's own lines are dead weight the moment they have been read, so they go on the next step.
   const items = [
@@ -1699,8 +1695,18 @@ test('the pre-step hook retires the reminder lines already on the surface before
   })
   await hook({ agent: { session }, turn: 2, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
   const texts = appended.map(entry => entry.data?.content?.[0]?.text ?? '')
-  assert.ok(texts.includes('[reminder retired: 1 message]'))
+  assert.ok(texts.includes('[survey retired: 1 message]'))
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
-  assert.ok(texts.some(text => text.startsWith('<fhcxt-reminder>') && text.includes('hint:folds=')))
+  assert.ok(texts.some(text => text.startsWith('use fhcxt to compress now') && text.includes('hint:folds=')))
   assert.notEqual(state.gate.armed, null)
+})
+
+test('the old reminder config key still selects the survey line and never stays on the options', () => {
+  const old = resolveOptions({ reminder: false }, () => {})
+  assert.equal(old.survey, false)
+  assert.equal('reminder' in old, false)
+  const both = resolveOptions({ reminder: false, survey: true }, () => {})
+  assert.equal(both.survey, true)
+  assert.equal('reminder' in both, false)
+  assert.equal(resolveOptions({}, () => {}).survey, DEFAULTS.survey)
 })

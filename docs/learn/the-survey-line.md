@@ -1,26 +1,25 @@
-# The reminder line
+# The survey line
 
 One user-role message, emitted on the steps that have something to say and on no others. Silence is
 the common case: a step whose surface is under the lines and whose last edit is already reported
 appends nothing, because the line exists to prompt a decision, not to price every request.
 
 It is written as an instruction, because it arrives as a user turn: a tool name is obeyed, while a
-status line or a "reminder" is read as housekeeping and ignored.
+status line or a bare "survey" is read as housekeeping and ignored.
 
 ```text
-<fhcxt-reminder>
 use fhcxt to compress now | over budget
 items=… blocks=… tok=…
 …
 hint:folds=[[from,to,"<summary>"],…]
-</fhcxt-reminder>
 ```
 
-The tag is what tells the model the message is not the user's. Role alone does not: the line is
-injected as a `user` turn, so an untagged one reads as something the user asked for and outranks the
-system prompt in the model's priority order — the plugin's "fold now" then comes back quoted as a user
-requirement. The wrapper costs one line per firing step and is never inside a block, so it cannot be a
-fold endpoint either.
+The message carries no wrapper tag. Host-side readers tell it apart by
+`source.kind === "fhcxt-survey"`, and on the surface by the text head `use fhcxt to compress now`;
+`SURVEY_LINE` still accepts a legacy leading `<fhcxt-reminder>` tag so lines already on older
+surfaces stay survey lines. Role alone does not tell it apart: the line is injected as a `user` turn,
+so an unrecognised one reads as something the user asked for and outranks the system prompt in the
+model's priority order — the plugin's "fold now" then comes back quoted as a user requirement.
 
 | Segment                           | What it carries                                                                                                                                                      |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +29,7 @@ fold endpoint either.
 | `fhcxt status: …`                 | a refusal, a file edit's `before -> after` pair, or a delegated fold's outcome, announced once; a tool `apply` reports its own pair in the reply, so it adds no line |
 
 Everything the line deliberately does not carry is in the survey table, which the pre-step hook
-appends to it inside the same tag: the foldable size, the aim, the fold spans and the per-role
+appends to it after those lines: the foldable size, the aim, the fold spans and the per-role
 split. The table the model would have had to ask for with `fhcxt survey` is rendered on the spot, so
 a step the plugin calls to curate folds from evidence it already has instead of spending a round
 trip on a table the plugin can produce itself. A silent step carries no table either: the survey
@@ -51,17 +50,17 @@ repeats only when it says something new: the same refusal for another retry of t
 silent until an edit lands.
 
 The line is an ordinary item and an ordinary block, and the plugin retires it on its own: `planEdits`
-drops every reminder the model has already read, whatever the document wrote for it, because the
+drops every survey line the model has already read, whatever the document wrote for it, because the
 line is re-injected on the next step anyway. So `tailHint` never names one as a fold endpoint and a
-reminder inside a fold range is swallowed for free (see [Blocks](blocks.md)).
+survey line inside a fold range is swallowed for free (see [Blocks](blocks.md)).
 
 The pre-step hook runs that retirement itself before it renders a fresh table, instead of waiting for
 the next `apply`: left to `apply`, an ignored trigger would pile up one full survey table per firing
-step. Only the reminder ranges of that plan are committed, so a superseded snapshot still waits for
+step. Only the survey ranges of that plan are committed, so a superseded snapshot still waits for
 the edit the model asked for.
 
 The table inside the line is priced and folded as part of that one block: the next step's table lists
-the previous injection as a single `reminder` block, and retiring it removes the table with it.
+the previous injection as a single `survey` block, and retiring it removes the table with it.
 
-The message is injected with `source.kind === "fhcxt-reminder"`, which is what a host-side compactor
-reads to tell this reminder line from something the user typed.
+The message is injected with `source.kind === "fhcxt-survey"`, which is what a host-side compactor
+reads to tell this survey line from something the user typed.

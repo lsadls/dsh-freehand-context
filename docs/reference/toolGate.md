@@ -10,7 +10,7 @@ meanwhile. The refusal is the hint the model reads instead: it names the table's
 (`7 blocks, 5.0k tok`) so a retry needs no `survey`, names the call that was refused, and says what
 to do — call `fhcxt` with `action: "apply"` and the `hint:folds` entries.
 
-It is armed when the pre-step hook injects the survey table inside a reminder line, and when the
+It is armed when the pre-step hook injects the survey table inside a survey line, and when the
 model calls `fhcxt survey` itself; both are the same act — the model now holds a table it has not
 folded. It is released by a committed `apply`, and by the first step of a new turn, because a new
 user message ends the obligation the old table created. A table with no fold span arms nothing:
@@ -22,4 +22,4 @@ The rule lives here, in `lib/state.js`; the plugin hands the verdict to the host
 
 ---
 
-[The `fhcxt` tool](../learn/the-fhcxt-tool.md) · [Reference](index.md)
+[The `fhcxt` tool](../learn/the-fhcxt-tool.md)
