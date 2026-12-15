@@ -16,8 +16,8 @@ instructions, a skill invocation, a runtime-context block — so a later copy of
 earlier one: `planEdits` retires the old copies without being asked — a prompt rule would be one more
 thing to remember and one more way to fail. Of the newest copy, the workspace instructions stay whole,
 protected by the validators and marked ` instructions` in `survey`; a skill invocation is kept as its
-name and one-line description, because a consumed skill's text is dead weight while which skill was
-loaded and what it was for is worth a line. Nothing is retired before the newest copy of that kind has
+name and the first sentence of its description, because a consumed skill's text is dead weight while
+which skill was loaded and what it was for is worth a line. Nothing is retired before the newest copy of that kind has
 been read, because until then the old copy is what the model is working under.
 
 A summary is editable history, not evidence: it may be folded into a newer summary that carries its
