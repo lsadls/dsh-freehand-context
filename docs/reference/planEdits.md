@@ -4,7 +4,9 @@
 document into a plan, refusing as a whole: unknown or repeated `seq`, a backwards or pair-splitting
 span, a span covering a user message, rewriting a user message in place, an added item that is not
 `user`, and in-place reordering. A user message omitted from the document is kept automatically
-rather than dropped into a fold, and an assistant reply named for an in-place rewrite is skipped.
+rather than dropped into a fold, and an assistant reply named for an in-place rewrite is skipped. A
+`replaces` span's legality — instruction snapshot in force, user utterance, separated tool call — is
+the shared `spanProblem` judgement from `lib/blocks.js`; this module only words the refusal in seqs.
 
 `view` is the current surface, `document` the parsed file, and `knownSeqs` the id set of the mirror
 the model read.
