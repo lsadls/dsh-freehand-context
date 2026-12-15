@@ -3,7 +3,9 @@
 `renderSurvey({ session, state, options = DEFAULTS, preview = 24 }) → string`. The block table plus the
 size summary, each fact once: `blocks=` and `tok=` (no `items=`: the block count is the numbering basis,
 and an item count beside it read as a second block count), the survey count (`surveys=`) with its size,
-token totals by role with plugin notes counted as `note` rather than `user`, one size line — `request=`
+token totals by role with plugin notes counted as `note` rather than `user` (the role split has no
+`instructions` bucket, so the in-force snapshot counts as `note` here while its block line is marked
+`instructions`), one size line — `request=`
 (the provider's figure, `state.surface.lastStepInput`) when the surface measured one, else `context=`
 (`state.survey.tokens`, the same figure plus a chars/3.6 guess) — carrying `aim=` (the target the verdict
 implies) when the step computed one, and the `fixed=system … + tools …` split when
@@ -28,6 +30,9 @@ already carries, and the mark on the block line says the same thing once.
 Every item is priced through `withPrices(..., state.survey)`, so `tok=`, the role split and the block
 sizes use `state.survey.nodes` (the harness's per-seq prices) instead of `itemTokens` when the session
 has been measured. `state.surface.lastStepInput` supplies `request=`.
+
+`aim=` comes from `state.survey.verdict.aim`, derived from `state.survey.tokens`, so on a `request=`
+line it is the target for that estimate, not a ratio of the printed provider figure.
 
 ---
 
