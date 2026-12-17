@@ -29,7 +29,9 @@ already carries, and the mark on the block line says the same thing once.
 
 Every item is priced through `withPrices(..., state.survey)`, so `tok=`, the role split and the block
 sizes use `state.survey.nodes` (the harness's per-seq prices) instead of `itemTokens` when the session
-has been measured. `state.surface.lastStepInput` supplies `request=`.
+has been measured. `state.surface.lastStepInput` supplies `request=`. A committed edit consumes the
+pre-edit assistant usage through `scanUsage()` and zeroes `lastStepInput`, so `request=` never prints
+the pre-edit request size beside the folded surface.
 
 `aim=` comes from `state.survey.verdict.aim`, derived from `state.survey.tokens`, so on a `request=`
 line it is the target for that estimate, not a ratio of the printed provider figure.

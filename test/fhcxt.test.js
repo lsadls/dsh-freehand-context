@@ -441,7 +441,7 @@ test('quoted integer block numbers are normalized, and non-numeric strings still
   })
   const exec = { agent: { session: sessionOf(surface) } }
 
-  const quoted = await tool.execute({ action: 'apply', folds: [['2', '2', ' summary ']] }, exec)
+  const quoted = await tool.execute({ action: 'apply', folds: [['#2', '2', ' summary ']] }, exec)
   assert.equal(quoted.ok, true)
   assert.equal(received[0].fromBlock, 2)
   assert.equal(received[0].toBlock, 2)
@@ -1946,7 +1946,7 @@ test('a delivered survey table stays on the surface until its apply lands', asyn
     return append(type, data, options)
   }
   const hook = createStepHook({
-    options: { ...DEFAULTS, curateAtContext: 100, curateSinceEdit: 0, curateRepeatSteps: 0, maxItemChars: 0 },
+    options: { ...DEFAULTS, curateAtContext: 100, curateSinceEdit: 0, curateRepeatSteps: 1, maxItemChars: 0 },
     debugOn: false,
     debug: () => {},
     stateFor: () => state,
@@ -1959,12 +1959,17 @@ test('a delivered survey table stays on the surface until its apply lands', asyn
 
   await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
   assert.equal(state.gate.armed, true)
+  const surveyTables = () =>
+    appended.filter(entry => String(entry.data?.content?.[0]?.text ?? '').startsWith('Call fhcxt apply')).length
+  assert.equal(surveyTables(), 1)
   await hook({ agent: { session }, turn: 1, step: 3 }, async () => ({ kind: 'ok', messages: [] }))
   assert.equal(appended.some(isRetirement), false)
+  assert.equal(surveyTables(), 1)
 
   state.gate.release()
   await hook({ agent: { session }, turn: 1, step: 4 }, async () => ({ kind: 'ok', messages: [] }))
   assert.equal(appended.some(isRetirement), true)
+  assert.equal(surveyTables(), 2)
 })
 
 test('a committed edit does not let the pre-edit usage back into the survey size', async () => {

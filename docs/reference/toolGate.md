@@ -22,9 +22,10 @@ user message ends the obligation the old table created. A table with no fold spa
 there would be no `apply` to release it, and the model would be refused every tool for the rest of
 the turn.
 
-The pre-step hook retires old survey lines only while the gate is open. Retiring one while it is
-armed would leave the model owing an `apply` with no block numbers on the surface, which is what
-made a rejected `apply` cost a second `survey` call.
+The pre-step hook retires old survey lines and injects a fresh table only while the gate is open.
+Retiring one while it is armed would leave the model owing an `apply` with no block numbers on the
+surface, which is what made a rejected `apply` cost a second `survey` call; injecting a fresh table
+while it is armed would stack two block-number tables. Both resume once the gate opens.
 
 The rule lives here, in `lib/state.js`; the plugin hands the verdict to the host in the
 `tools/pre-execute` waterfall (`index.js`), which is where a `deny` stops the call before dispatch.
