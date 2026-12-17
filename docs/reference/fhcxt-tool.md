@@ -29,6 +29,12 @@ the reply still said `applied:`. That second call is refused until a `survey` (o
 the table) has been read; the refusal is only `run fhcxt survey before retrying` — the model re-reads
 the table instead of being told how the old numbers shifted.
 
+The tool's schema names the argument boundary: `from`/`to` are block numbers from the table, not
+seqs, and a pasted JSON array that quotes them (`"5"`) is normalized to the same block rather than
+skipped. Every `""` in the hint is a placeholder for a non-empty, conclusions-only summary; leaving
+one blank still skips that fold, and a summary that narrates the fold instead of stating its result
+writes a useless note.
+
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request
 carrying the pre-edit surface and `after` scales that anchor by the calibrated surface ratio

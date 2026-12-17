@@ -27,6 +27,8 @@ A delivered table arms a gate: until an `apply` lands, every tool call but `fhcx
 refusal is a one-line hint naming the one call that would work (see
 [`toolGate`](../reference/toolGate.md)). The table is the one input a fold needs, so a step
 spent on anything else pays another cache break for a table that goes stale meanwhile.
+The step hook keeps the delivered line on the surface while the gate is armed; a failed `apply`
+can still read its block numbers, and a new turn releases the obligation.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`:
 the reply is the only place the model reads the outcome, so no survey line repeats it. `before` is the

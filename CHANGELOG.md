@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `fhcxt` description and `folds` schema now state that `from`/`to` are table block numbers (not seqs), that quoted digits are read as integers, and that every `""` must be replaced by a non-empty conclusions-only summary. The tool normalizes quoted integers instead of skipping the whole batch; non-numeric strings still refuse with `need integer block numbers`. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
+
+### Fixed
+
+- A committed edit no longer lets the assistant's pre-edit usage back into `lastStepInput`: `adopt()` advances `scanUsage`'s cursor to the current log length, so a fold from 132k down to 3.7k no longer fires a fresh `over budget` survey with `request=132k` and a second, pointless `apply`. `lib/curation.js`, `test/fhcxt.test.js` updated.
+- The pre-step hook no longer retires a delivered survey line while its gate is armed. A failed `apply` keeps the table it was written against instead of losing the block numbers and needing a second `survey`; retirement resumes once the gate opens. `lib/step.js`, `test/fhcxt.test.js`, `docs/learn/the-survey-line.md`, `docs/reference/toolGate.md` updated.
+
 ## [2.1.0] — 2026-12-17
 
 ### Added

@@ -33,7 +33,7 @@ import {
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
-import { createCuration, estimate, record } from '../lib/curation.js'
+import { createCuration, estimate, record, scanUsage } from '../lib/curation.js'
 import { createMirror } from '../lib/mirror.js'
 import { createStepHook } from '../lib/step.js'
 import { DEFAULTS, resolveOptions } from '../lib/options.js'
@@ -426,6 +426,37 @@ test('the tool refuses bad folds as text instead of throwing', async () => {
 
   const wrongShape = await tool.execute({ action: 'apply', folds: [{ from: 2, to: 2, summary: 'x' }] }, exec)
   assert.match(wrongShape.rendered, /every fold is \[fromBlock, toBlock, summary\]/)
+})
+
+test('quoted integer block numbers are normalized, and non-numeric strings still refuse', async () => {
+  const state = freshState()
+  let received
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async (_session, _state, _raw, _origin, folds) => {
+      received = folds
+      return { ok: true }
+    },
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(surface) } }
+
+  const quoted = await tool.execute({ action: 'apply', folds: [['2', '2', ' summary ']] }, exec)
+  assert.equal(quoted.ok, true)
+  assert.equal(received[0].fromBlock, 2)
+  assert.equal(received[0].toBlock, 2)
+  assert.equal(received[0].summary, 'summary')
+
+  // A separate state: the successful apply above armed the stale-number guard, which would refuse
+  // before the argument check and hide the very rejection under test.
+  const badTool = createFhcxtTool({
+    stateFor: () => freshState(),
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const bad = await badTool.execute({ action: 'apply', folds: [['two', 3, 'x']] }, exec)
+  assert.equal(bad.ok, false)
+  assert.match(bad.rendered, /need integer block numbers/)
 })
 
 test('a survey block may be named in a fold, and refusals name the table size', async () => {
@@ -850,6 +881,8 @@ test('the folds schema carries the one-apply batching rule, not the description 
   // No deliberation pass before the call: the hint array is the argument, sent as it stands.
   assert.match(tool.description, /no draft, no second survey, send it in the same step/)
   assert.match(tool.parameters.properties.folds.description, /verbatim.*no draft/)
+  assert.match(tool.description, /block numbers, not seqs, and quoted digits are read as integers/)
+  assert.match(tool.parameters.properties.folds.description, /non-empty conclusions-only summary/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const line = surveyText({ state, options })
@@ -1855,6 +1888,80 @@ test('a delivered survey table arms the gate: only fhcxt runs until the fold lan
   assert.equal(denied, 'only fhcxt may run: call fhcxt apply with the hint:folds entries')
   gate.release()
   assert.equal(gate.refusal('read_file'), null)
+})
+
+test('a delivered survey table stays on the surface until its apply lands', async () => {
+  // The gate still refuses other tools while the model owes an `apply`. Retiring the table at the
+  // next step left the model with the obligation and no block numbers to act on: it called `bash`,
+  // was refused, and needed a second `survey` before it could fold.
+  const items = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a'.repeat(2000), toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(2000) }
+  ]
+  const state = freshState({ tokens: 5000 })
+  state.surface.view = buildItems(mutableSession(items), 0)
+  const session = mutableSession(items)
+  const appended = []
+  const append = session.append
+  session.append = (type, data, options) => {
+    appended.push({ type, data })
+    return append(type, data, options)
+  }
+  const hook = createStepHook({
+    options: { ...DEFAULTS, curateAtContext: 100, curateSinceEdit: 0, curateRepeatSteps: 0, maxItemChars: 0 },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: () => {},
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  const isRetirement = event => String(event.data.content?.[0]?.text ?? '').includes('[survey retired')
+
+  await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
+  assert.equal(state.gate.armed, true)
+  await hook({ agent: { session }, turn: 1, step: 3 }, async () => ({ kind: 'ok', messages: [] }))
+  assert.equal(appended.some(isRetirement), false)
+
+  state.gate.release()
+  await hook({ agent: { session }, turn: 1, step: 4 }, async () => ({ kind: 'ok', messages: [] }))
+  assert.equal(appended.some(isRetirement), true)
+})
+
+test('a committed edit does not let the pre-edit usage back into the survey size', async () => {
+  // The assistant call that carried `apply` is logged with the old request's usage before `adopt`
+  // returns. Rescanning it printed `request=132k` on a 3.7k surface and fired another survey.
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  state.surface.lastStepInput = 131738
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 3700 })
+  })
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
+  session.append('assistant/message', {
+    message: { role: 'assistant', content: [] },
+    usage: { inputTokens: 4707, cacheReadTokens: 126208 }
+  })
+
+  assert.equal((await adopt(session, state, JSON.stringify({ items }), 'tool')).ok, true)
+  assert.equal(state.surface.lastStepInput, 0)
+  assert.equal(state.surface.scannedSeq, session.seq)
+  scanUsage(session, state)
+  assert.equal(state.surface.lastStepInput, 0)
 })
 
 test('a stale apply tells the model to survey and that survey is still callable', async () => {

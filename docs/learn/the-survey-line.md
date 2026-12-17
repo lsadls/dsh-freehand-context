@@ -57,7 +57,8 @@ survey line inside a fold range is swallowed for free (see [Blocks](blocks.md)).
 
 The pre-step hook runs that retirement itself before it renders a fresh table, instead of waiting for
 the next `apply`: left to `apply`, an ignored trigger would pile up one full survey table per firing
-step. Only the survey ranges of that plan are committed, so a superseded snapshot still waits for
+step. While the table's gate is armed, the hook leaves the line alone: the model still owes an
+`apply` and needs those block numbers to write it. Only the survey ranges of that plan are committed, so a superseded snapshot still waits for
 the edit the model asked for.
 
 The table inside the line is priced and folded as part of that one block: the next step's table lists
