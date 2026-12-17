@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The `fhcxt` tool description, `range` schema, empty-recall refusal and docs now state that `recall` takes the folded originals' own seqs, not the replacement note's seq; passing a note seq is reported as `not in any fold`.
 - The `fhcxt` description and `folds` schema now state that `from`/`to` are table block numbers (not seqs), that quoted digits are read as integers, and that every `""` must be replaced by a non-empty conclusions-only summary. The tool normalizes quoted integers instead of skipping the whole batch; non-numeric strings still refuse with `need integer block numbers`. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
 
 ### Fixed

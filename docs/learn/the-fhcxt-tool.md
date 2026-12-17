@@ -17,7 +17,8 @@ chose to keep: the fold summary is the compression, and it is the edit `recall` 
 step clears that guard before it is shown: the numbers it carries are current, so its first `apply` is never
 refused as stale. `action="recall"` reads the originals of folds back from the session log:
 `range: [[fromSeq, toSeq], ...]` returns every folded original inside those inclusive spans, in the
-given order and without repeats, each headed with its fold; seqs that are in no fold or carry no model
+given order and without repeats, each headed with its fold; pass the originals' own seqs, not the
+replacement note's seq, which is itself a replacement event and is reported as `not in any fold`; seqs that are in no fold or carry no model
 message are listed on a trailing `skipped:` line grouped by reason with consecutive runs compressed,
 so a fold is reversible without re-running anything
 and without maintaining a second copy. Output past `recallMaxChars` is cut with a marker that says to

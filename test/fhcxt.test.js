@@ -1176,6 +1176,7 @@ test('`recall` returns folded originals for a list of seq ranges', async () => {
   const onlySkipped = await tool.execute({ action: 'recall', range: [[1, 1]] }, exec)
   assert.equal(onlySkipped.ok, false)
   assert.match(onlySkipped.rendered, /recall refused: no items in range/)
+  assert.match(onlySkipped.rendered, /not a replacement note's seq/)
   assert.match(onlySkipped.rendered, /skipped: not in any fold: 1/)
 
   const backwards = await tool.execute({ action: 'recall', range: [[4, 2]] }, exec)
