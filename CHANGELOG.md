@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `fhcxt apply` parses `folds` when a model sends it as a JSON-encoded string instead of an array, and refuses any other non-array whole with the table size. Previously the string was iterated character by character, producing a refusal that named dozens of single-character "folds" and cost another round trip. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md` updated.
 - A committed edit no longer lets the assistant's pre-edit usage back into `lastStepInput`: `adopt()` advances `scanUsage`'s cursor to the current log length, so a fold from 132k down to 3.7k no longer fires a fresh `over budget` survey with `request=132k` and a second, pointless `apply`. `lib/curation.js`, `test/fhcxt.test.js` updated.
 - The pre-step hook no longer retires a delivered survey line while its gate is armed. A failed `apply` keeps the table it was written against instead of losing the block numbers and needing a second `survey`; retirement resumes once the gate opens. `lib/step.js`, `test/fhcxt.test.js`, `docs/learn/the-survey-line.md`, `docs/reference/toolGate.md` updated.
 

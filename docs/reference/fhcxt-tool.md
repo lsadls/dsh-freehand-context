@@ -34,6 +34,8 @@ seqs, and a pasted JSON array that quotes them (`"5"`) is normalized to the same
 skipped. Every `""` in the hint is a placeholder for a non-empty, conclusions-only summary; leaving
 one blank still skips that fold, and a summary that narrates the fold instead of stating its result
 writes a useless note.
+`folds` sent as a JSON-encoded string is parsed into its array; a non-array or invalid string is
+refused whole with the table size instead of being iterated character by character.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request

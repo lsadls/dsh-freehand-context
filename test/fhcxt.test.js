@@ -459,6 +459,42 @@ test('quoted integer block numbers are normalized, and non-numeric strings still
   assert.match(bad.rendered, /need integer block numbers/)
 })
 
+test('a JSON-encoded folds string is parsed, and a non-array folds is refused whole', async () => {
+  // The model sent `folds` as one JSON string; iterating it char by char turned the refusal into
+  // dozens of single-character fold errors instead of one actionable answer.
+  const state = freshState()
+  let received
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async (_session, _state, _raw, _origin, folds) => {
+      received = folds
+      return { ok: true }
+    },
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(surface) } }
+
+  const encoded = await tool.execute({ action: 'apply', folds: '[[2,2,"kept note"]]' }, exec)
+  assert.equal(encoded.ok, true)
+  assert.equal(received[0].fromBlock, 2)
+
+  const badTool = createFhcxtTool({
+    stateFor: () => freshState(),
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const notJson = await badTool.execute({ action: 'apply', folds: 'not json' }, exec)
+  assert.equal(notJson.ok, false)
+  assert.match(notJson.rendered, /folds must be an array of \[fromBlock, toBlock, summary\]/)
+  assert.match(notJson.rendered, /4 blocks/)
+  assert.doesNotMatch(notJson.rendered, /skipped:/)
+
+  const object = await badTool.execute({ action: 'apply', folds: { from: 2, to: 2 } }, exec)
+  assert.equal(object.ok, false)
+  assert.match(object.rendered, /folds must be an array/)
+  assert.doesNotMatch(object.rendered, /skipped:/)
+})
+
 test('a survey block may be named in a fold, and refusals name the table size', async () => {
   // A survey line is re-injected every step and `planEdits` retires it on its own, so naming one
   // is legal though unnecessary. A refusal still carries the table's size: the retry cannot spend a survey
