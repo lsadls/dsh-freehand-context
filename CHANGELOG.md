@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-17
+
 ### Added
 
 - `docs/learn/why-user-turns-survive.zh.md`: how this compression differs — user utterances stay verbatim, only the AI content between them is folded into summaries; side-by-side before/after comparison with token totals, a system/tools/injected item 0, and the uncached-input cost of the fold.
@@ -331,7 +333,8 @@ First public release: the Freehand preset for DeepSeek Harness, ported from
 - Offline test suites (`test/offline.mjs`, `test/features.mjs`) driving the plugin against a session
   stand-in with surface semantics matching `@deepseek-ai/dsh-session`.
 
-[Unreleased]: https://github.com/lsadls/dsh-freehand-context/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/lsadls/dsh-freehand-context/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.1.0
 [2.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.0.0
 [1.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v1.0.0
 [0.1.2]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v0.1.2

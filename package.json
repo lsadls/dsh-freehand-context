@@ -1,6 +1,6 @@
 {
   "name": "dsh-freehand-context",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "DeepSeek Harness plugin: the conversation as an editable context file, a survey line when curation is due, and the fhcxt tool that folds it.",
   "license": "MIT",
   "author": "Ayaneo",
