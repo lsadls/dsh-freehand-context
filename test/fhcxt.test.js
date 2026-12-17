@@ -509,6 +509,44 @@ test('every bad fold is named in one refusal, with the table size', async () => 
   assert.match(refused.rendered, /3 blocks, 0 of them survey lines/)
 })
 
+test('a bad fold beside a legal one is skipped and named, and the legal one commits', async () => {
+  const view = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: 'a', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'out' },
+    { seq: 4, role: 'assistant', text: 'done' }
+  ]
+  const state = freshState({ view })
+  let committed = null
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt: async (_session, _state, _raw, _origin, folds) => {
+      committed = folds
+      return { ok: true }
+    },
+    options: { maxItemChars: 0 }
+  })
+  const exec = { agent: { session: sessionOf(view) } }
+  const result = await tool.execute(
+    {
+      action: 'apply',
+      folds: [
+        [2, 3, 'conclusion'],
+        [1, 2, 'covers user'],
+        [2, 99, 'out of bounds']
+      ]
+    },
+    exec
+  )
+  assert.equal(result.ok, true)
+  assert.deepEqual(
+    committed.map(fold => [fold.fromBlock, fold.toBlock]),
+    [[2, 3]]
+  )
+  assert.match(result.rendered, /skipped: fold #1-#2 \(covers user message block #1/)
+  assert.match(result.rendered, /fold #2-#99 \(outside the block table/)
+})
+
 test('a call still executing does not block a plan that keeps it', () => {
   // The fold that answers `CURATE NOW` runs inside a tool call, so the newest assistant item has no
   // result yet. Demanding that pair refused every such fold; a span that covers the call is still
@@ -536,13 +574,17 @@ test('a call still executing does not block a plan that keeps it', () => {
   assert.match(covering.reject, /tool call "now"/)
 })
 
-test('overlapping folds are refused instead of silently dropping the later run', async () => {
-  // `foldsToItems` keys runs by their first surface index, so the second of two overlapping runs was
-  // never emitted while the reply still said `applied:`.
+test('overlapping folds keep the first span and skip the later one by name', async () => {
+  // `foldsToItems` keys runs by their first surface index, so the second of two overlapping runs would
+  // be dropped silently; it is skipped and named on the trailing line instead.
   const state = freshState()
+  let committed = null
   const tool = createFhcxtTool({
     stateFor: () => state,
-    adopt: async () => ({ ok: true }),
+    adopt: async (_session, _state, _raw, _origin, folds) => {
+      committed = folds
+      return { ok: true }
+    },
     options: { maxItemChars: 0 }
   })
   const overlapSurface = surface.map(item =>
@@ -560,8 +602,12 @@ test('overlapping folds are refused instead of silently dropping the later run',
     },
     exec
   )
-  assert.equal(overlap.ok, false)
-  assert.match(overlap.rendered, /#1-#3 and #2-#4 overlap/)
+  assert.equal(overlap.ok, true)
+  assert.deepEqual(
+    committed.map(fold => [fold.fromBlock, fold.toBlock]),
+    [[1, 3]]
+  )
+  assert.match(overlap.rendered, /skipped: fold #2-#4 \(overlaps fold #1-#3/)
 })
 
 test('an executing call is allowed even when a survey line follows it', () => {
@@ -600,7 +646,7 @@ test('tailHint names the foldable span without a cache figure', () => {
   ]
   // A survey block is never an endpoint: the plugin retires it on its own, so naming it in the hint
   // would spend a fold entry on a line that is already gone. It stays inside the run instead.
-  assert.equal(tailHint(withSurvey), 'hint:folds=[[1,1,"<summary>"]]')
+  assert.equal(tailHint(withSurvey), 'hint:folds=[[1,1,""]]')
 })
 
 test('tailHint names no survey block even when the survey ends the table', () => {
@@ -612,7 +658,7 @@ test('tailHint names no survey block even when the survey ends the table', () =>
     { seq: 3, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 4, role: 'user', text: '<fhcxt-reminder>\nuse fhcxt to compress now | over budget\n</fhcxt-reminder>' }
   ]
-  assert.equal(tailHint(view), 'hint:folds=[[2,2,"<summary>"]]')
+  assert.equal(tailHint(view), 'hint:folds=[[2,2,""]]')
   // A run that holds nothing but survey lines has no fold to name at all.
   assert.equal(tailHint([{ seq: 1, role: 'user', text: 'fhcxt status: context edit applied: 1 change' }]), '')
 })
@@ -692,7 +738,7 @@ test('survey prints the fold spans last, so a fold needs no boundary derived fro
   const lines = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } }).split(
     '\n'
   )
-  assert.equal(lines[lines.length - 1], 'hint:folds=[[1,1,"<summary>"],[3,3,"<summary>"]]')
+  assert.equal(lines[lines.length - 1], 'hint:folds=[[1,1,""],[3,3,""]]')
 })
 
 test('the survey hint is the folds argument apply takes', async () => {
@@ -795,12 +841,15 @@ test('the folds schema carries the one-apply batching rule, not the description 
   // folds parameter description, where a caller already reads the shape, not in the per-step survey line.
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
   assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
-  assert.match(tool.parameters.properties.folds.description, /include every fold in one apply call/)
+  assert.match(tool.parameters.properties.folds.description, /one call for all/)
   // The survey prints the folds array itself, so the description points at it instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
-  assert.match(tool.parameters.properties.folds.description, /one entry per `hint:` fold/)
+  assert.match(tool.parameters.properties.folds.description, /the hint array/)
   assert.match(tool.description, /hint:folds=/)
-  assert.match(tool.parameters.properties.folds.description, /no user message/)
+  assert.match(tool.description, /every `""` is your summary/)
+  // No deliberation pass before the call: the hint array is the argument, sent as it stands.
+  assert.match(tool.description, /no draft, no second survey, send it in the same step/)
+  assert.match(tool.parameters.properties.folds.description, /verbatim.*no draft/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const line = surveyText({ state, options })
@@ -979,7 +1028,7 @@ test('a refusal the model has already read is announced once, not every step', (
   assert.match(surveyText({ state: first, options }), /context edit applied/)
 })
 
-test('`recall` lists folds from the session log and returns their originals', async () => {
+test('`recall` returns folded originals for a list of seq ranges', async () => {
   // The session log already keeps the events a fold replaced, so recall reads the log instead of a
   // side archive: one replace surface op is one fold, and its sourceEventSeqs name the originals.
   const originals = [
@@ -1006,36 +1055,67 @@ test('`recall` lists folds from the session log and returns their originals', as
   })
   const exec = { agent: { session } }
 
-  const list = await tool.execute({ action: 'recall' }, exec)
-  assert.equal(list.ok, true)
-  assert.match(list.rendered, /fold 5: seqs 2-4 \(3 items, [\d.]+k? tok\)/)
-  assert.match(list.rendered, /\{fold\}.*\{seq\}/)
+  const missing = await tool.execute({ action: 'recall' }, exec)
+  assert.equal(missing.ok, false)
+  assert.match(missing.rendered, /pass range as \[\[fromSeq, toSeq\], \.\.\.\]/)
 
-  const whole = await tool.execute({ action: 'recall', fold: 5 }, exec)
+  const whole = await tool.execute({ action: 'recall', range: [[2, 4]] }, exec)
   assert.equal(whole.ok, true)
-  assert.match(whole.rendered, /## seq 2 \[assistant\]/)
-  assert.match(whole.rendered, /## seq 3 \[tool\]/)
-  assert.match(whole.rendered, /## seq 4 \[assistant\]/)
+  assert.match(whole.rendered, /## seq 2 \[assistant\] \(fold 5\)/)
+  assert.match(whole.rendered, /## seq 3 \[tool\] \(fold 5\)/)
+  assert.match(whole.rendered, /## seq 4 \[assistant\] \(fold 5\)/)
   assert.match(whole.rendered, /- call c1 rg \{\}/)
   assert.match(whole.rendered, /EXACT BYTES: 0xdeadbeef/)
+  assert.doesNotMatch(whole.rendered, /skipped:/)
 
-  const one = await tool.execute({ action: 'recall', seq: 3 }, exec)
-  assert.equal(one.ok, true)
-  assert.match(one.rendered, /## seq 3 \[tool\]/)
-  assert.match(one.rendered, /EXACT BYTES: 0xdeadbeef/)
+  // Ranges are resolved in the given order and a seq already returned is not repeated.
+  const multi = await tool.execute(
+    {
+      action: 'recall',
+      range: [
+        [3, 3],
+        [2, 2],
+        [2, 3]
+      ]
+    },
+    exec
+  )
+  assert.equal(multi.ok, true)
+  assert.match(multi.rendered, /## seq 3 \[tool\][\s\S]*## seq 2 \[assistant\]/)
+  assert.equal(multi.rendered.match(/## seq 2 /g).length, 1)
 
-  const notFolded = await tool.execute({ action: 'recall', seq: 1 }, exec)
-  assert.equal(notFolded.ok, false)
-  assert.match(notFolded.rendered, /seq 1 is not in any folded span/)
-  assert.match(notFolded.rendered, /fold 5: seqs 2-4/)
+  const skipped = await tool.execute({ action: 'recall', range: [[1, 3]] }, exec)
+  assert.equal(skipped.ok, true)
+  assert.match(skipped.rendered, /## seq 2 \[assistant\]/)
+  assert.match(skipped.rendered, /skipped: not in any fold: 1$/)
 
-  const noFold = await tool.execute({ action: 'recall', fold: 99 }, exec)
-  assert.equal(noFold.ok, false)
-  assert.match(noFold.rendered, /no fold with event seq 99/)
+  // Skipped seqs are grouped by reason and consecutive runs compressed into ranges.
+  const grouped = await tool.execute(
+    {
+      action: 'recall',
+      range: [
+        [1, 1],
+        [2, 4],
+        [5, 5]
+      ]
+    },
+    exec
+  )
+  assert.equal(grouped.ok, true)
+  assert.match(grouped.rendered, /skipped: not in any fold: 1, 5$/)
 
-  const both = await tool.execute({ action: 'recall', fold: 5, seq: 3 }, exec)
-  assert.equal(both.ok, false)
-  assert.match(both.rendered, /not both/)
+  const onlySkipped = await tool.execute({ action: 'recall', range: [[1, 1]] }, exec)
+  assert.equal(onlySkipped.ok, false)
+  assert.match(onlySkipped.rendered, /recall refused: no items in range/)
+  assert.match(onlySkipped.rendered, /skipped: not in any fold: 1/)
+
+  const backwards = await tool.execute({ action: 'recall', range: [[4, 2]] }, exec)
+  assert.equal(backwards.ok, false)
+  assert.match(backwards.rendered, /backwards/)
+
+  const malformed = await tool.execute({ action: 'recall', range: [2, 4] }, exec)
+  assert.equal(malformed.ok, false)
+  assert.match(malformed.rendered, /every range entry is \[fromSeq, toSeq\]/)
 })
 
 test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped', async () => {
@@ -1054,15 +1134,38 @@ test('`recall` truncates at maxChars with an explicit marker and 0 is uncapped',
     options: { maxItemChars: 0, recallMaxChars: 100 }
   })
   const exec = { agent: { session } }
-  const clipped = await tool.execute({ action: 'recall', fold: 3 }, exec)
+  const clipped = await tool.execute({ action: 'recall', range: [[2, 2]] }, exec)
   assert.match(clipped.rendered, /\[recall truncated: \d+ more characters/)
-  assert.match(clipped.rendered, /\{fold\} for a whole fold/)
-  const uncapped = await tool.execute({ action: 'recall', fold: 3, maxChars: 0 }, exec)
+  assert.match(clipped.rendered, /narrow range or pass maxChars: 0/)
+  const uncapped = await tool.execute({ action: 'recall', range: [[2, 2]], maxChars: 0 }, exec)
   assert.doesNotMatch(uncapped.rendered, /recall truncated/)
   assert.match(uncapped.rendered, /x{500}/)
-  const bad = await tool.execute({ action: 'recall', fold: 3, maxChars: -1 }, exec)
+  const bad = await tool.execute({ action: 'recall', range: [[2, 2]], maxChars: -1 }, exec)
   assert.equal(bad.ok, false)
   assert.match(bad.rendered, /maxChars must be a non-negative integer/)
+})
+
+test('`recall` compresses a consecutive run of skipped seqs into one range', async () => {
+  const originals = [
+    { seq: 5, role: 'assistant', text: 'folded a' },
+    { seq: 6, role: 'assistant', text: 'folded b' }
+  ]
+  const replacement = {
+    seq: 7,
+    surfaceOp: { op: 'replace', startSeq: 5, endSeq: 6 },
+    sourceEventSeqs: [5, 6],
+    ...eventOf({ seq: 7, role: 'user', text: '[context pruned: 2 messages]' })
+  }
+  const unfolded = [1, 2, 3, 4].map(seq => ({ seq, role: 'user', text: `u${seq}` }))
+  const session = sessionOf([], [...unfolded.map(eventOf), ...originals.map(eventOf), replacement])
+  const tool = createFhcxtTool({
+    stateFor: () => freshState(),
+    adopt: async () => ({ ok: true }),
+    options: { maxItemChars: 0 }
+  })
+  const result = await tool.execute({ action: 'recall', range: [[1, 7]] }, { agent: { session } })
+  assert.equal(result.ok, true)
+  assert.match(result.rendered, /skipped: not in any fold: 1-4, 7$/)
 })
 
 test('`recall` caches the fold index until the session log grows', async () => {
@@ -1085,8 +1188,8 @@ test('`recall` caches the fold index until the session log grows', async () => {
     options: { maxItemChars: 0 }
   })
   const exec = { agent: { session } }
-  await tool.execute({ action: 'recall' }, exec)
-  await tool.execute({ action: 'recall' }, exec)
+  await tool.execute({ action: 'recall', range: [[1, 1]] }, exec)
+  await tool.execute({ action: 'recall', range: [[1, 1]] }, exec)
   assert.equal(reads, 1)
   events.push({
     seq: 2,
@@ -1095,9 +1198,9 @@ test('`recall` caches the fold index until the session log grows', async () => {
     ...eventOf({ seq: 2, role: 'user', text: 'note' })
   })
   session.seq = 3
-  const list = await tool.execute({ action: 'recall' }, exec)
+  const recalled = await tool.execute({ action: 'recall', range: [[1, 1]] }, exec)
   assert.equal(reads, 2)
-  assert.match(list.rendered, /fold 2: seqs 1 \(1 item, /)
+  assert.match(recalled.rendered, /## seq 1 \[user\] \(fold 2\)/)
 })
 
 test('adopt commits a fold through the same seam a file edit uses', async () => {
@@ -1293,7 +1396,7 @@ test('tailHint lists foldable runs between protected user messages', () => {
     { seq: 4, role: 'user', text: 'c'.repeat(4000) },
     { seq: 5, role: 'assistant', text: 'done' }
   ]
-  assert.equal(tailHint(view), 'hint:folds=[[2,2,"<summary>"],[4,4,"<summary>"]]')
+  assert.equal(tailHint(view), 'hint:folds=[[2,2,""],[4,4,""]]')
 })
 
 test('tailHint trims an empty block from a run endpoint but keeps one inside the span', () => {
@@ -1307,13 +1410,13 @@ test('tailHint trims an empty block from a run endpoint but keeps one inside the
     { seq: 3, role: 'assistant', text: '', toolCalls: [call('c2')] },
     { seq: 4, role: 'tool', callId: 'c2', text: '' }
   ]
-  assert.equal(tailHint(endpoint), 'hint:folds=[[1,1,"<summary>"]]')
+  assert.equal(tailHint(endpoint), 'hint:folds=[[1,1,""]]')
   const middle = [
     ...endpoint,
     { seq: 5, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c3')] },
     { seq: 6, role: 'tool', callId: 'c3', text: 'd'.repeat(400) }
   ]
-  assert.equal(tailHint(middle), 'hint:folds=[[1,3,"<summary>"]]')
+  assert.equal(tailHint(middle), 'hint:folds=[[1,3,""]]')
 })
 
 test('tailHint names only spans the validator accepts', () => {
@@ -1325,7 +1428,7 @@ test('tailHint names only spans the validator accepts', () => {
     { seq: 2, role: 'tool', callId: 'c1', text: 'b'.repeat(400) },
     { seq: 3, role: 'assistant', text: 'now surveying', toolCalls: [call('c2')] }
   ]
-  assert.equal(tailHint(inFlight), 'hint:folds=[[1,1,"<summary>"]]')
+  assert.equal(tailHint(inFlight), 'hint:folds=[[1,1,""]]')
   const views = [
     inFlight,
     surface,
@@ -1360,7 +1463,7 @@ test('tailHint never asks for a summary of a summary', () => {
     { seq: 12, role: 'assistant', text: 'a'.repeat(400), toolCalls: [call('c1')] },
     { seq: 13, role: 'tool', callId: 'c1', text: 'b'.repeat(400) }
   ]
-  assert.equal(tailHint(view), 'hint:folds=[[4,4,"<summary>"]]')
+  assert.equal(tailHint(view), 'hint:folds=[[4,4,""]]')
   // The mark comes from the host's `source.kind` stamp: a surface item carries no `replaces` field.
   assert.equal(blocks(view)[1].folded, true)
   assert.equal(tailHint([{ seq: 1, role: 'user', text: 'q' }, note, { seq: 11, role: 'user', text: 'q2' }]), '')
@@ -1372,7 +1475,7 @@ test('tailHint never asks for a summary of a summary', () => {
     { seq: 12, role: 'assistant', text: 'c'.repeat(400), toolCalls: [call('c2')] },
     { seq: 13, role: 'tool', callId: 'c2', text: 'd'.repeat(400) }
   ]
-  assert.equal(tailHint(inside), 'hint:folds=[[1,3,"<summary>"]]')
+  assert.equal(tailHint(inside), 'hint:folds=[[1,3,""]]')
 })
 
 test('contextBreakdown unwraps the projection envelope and rejects a bare read', () => {
@@ -1488,7 +1591,7 @@ test('tailHint does not cross the instruction snapshot in force', () => {
   // A hint naming a span across the protected block would be refused by the validator, which is the
   // one round trip the hint exists to save. The superseded copy in block 1 is a plugin note too, and
   // `planEdits` retires it without being asked, so the hint does not spend an entry on it either.
-  assert.equal(tailHint(instructionsView), 'hint:folds=[[3,3,"<summary>"],[5,5,"<summary>"]]')
+  assert.equal(tailHint(instructionsView), 'hint:folds=[[3,3,""],[5,5,""]]')
 })
 
 test('survey marks the instruction snapshot in force', () => {
@@ -1690,7 +1793,7 @@ test('the tool apply refuses a fold over the instruction snapshot in force', asy
   const exec = { agent: { session: sessionOf(instructionsView) } }
   const covered = await tool.execute({ action: 'apply', folds: [[4, 4, 'next: x']] }, exec)
   assert.equal(covered.ok, false)
-  assert.match(covered.rendered, /fold #4-#4 covers block #4, the workspace instructions in force/)
+  assert.match(covered.rendered, /fold #4-#4 \(covers block #4, the workspace instructions in force/)
   assert.match(covered.rendered, /5 blocks/)
 })
 

@@ -2,8 +2,12 @@
 
 The same edits, available to the model inside the step: `action="survey"` prints the block table, its size summary,
 the size, the aim and the `hint:` fold spans — all of it also arrives with the survey line, so a firing
-step needs no `survey` call of its own — and `action="apply"` commits `folds` in one write. Refusals name what to fix and the
-table's current size, so a retry does not need another survey. A fold is not incremental: it
+step needs no `survey` call of its own — and `action="apply"` commits `folds` in one write. The hint
+array is pasted as the argument and sent in the same step, with no draft and no second `survey`: the
+hint is the plan already, so a deliberation pass only lets the table go stale. A bad
+entry is skipped and named on a trailing `skipped:` line while the legal runs commit; only a batch
+with nothing legal left is refused, naming every reason and the table's current size. Overlapping
+runs keep the first entry. A fold is not incremental: it
 replaces a run of blocks with one note, so every block below it moves up and the numbers a second call
 would carry belong to a table that no longer exists. The survey line asks for one `apply` call carrying
 every fold, and an `apply` that follows a committed fold without a fresh `survey` is refused rather
@@ -11,11 +15,13 @@ than resolved against the moved blocks; the refusal is one line, `run fhcxt surv
 because re-reading the table is the whole fix. Nothing prunes tool results the model
 chose to keep: the fold summary is the compression, and it is the edit `recall` can undo. A table injected by the
 step clears that guard before it is shown: the numbers it carries are current, so its first `apply` is never
-refused as stale. `action="recall"` reads the originals of a fold back from the session log: no
-arguments list the folds newest first, `{fold}` returns a fold's items, and ``{seq}`returns one item's
-text, so a fold is reversible without re-running anything and without maintaining a second copy. Output
-past`recallMaxChars`is cut with a marker that names both arguments:`{seq}`for one item,`{fold}`
-for a whole fold.
+refused as stale. `action="recall"` reads the originals of folds back from the session log:
+`range: [[fromSeq, toSeq], ...]` returns every folded original inside those inclusive spans, in the
+given order and without repeats, each headed with its fold; seqs that are in no fold or carry no model
+message are listed on a trailing `skipped:` line grouped by reason with consecutive runs compressed,
+so a fold is reversible without re-running anything
+and without maintaining a second copy. Output past `recallMaxChars` is cut with a marker that says to
+narrow the range or pass `maxChars: 0`.
 
 A delivered table arms a gate: until an `apply` lands, every tool call but `fhcxt` is refused, and the
 refusal is a one-line hint naming the one call that would work (see

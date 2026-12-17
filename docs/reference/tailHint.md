@@ -1,6 +1,6 @@
 # tailHint
 
-`tailHint(view, table?) → string`. `hint:folds=[[a,b,"<summary>"],...]`, one entry per run when real user
+`tailHint(view, table?) → string`. `hint:folds=[[a,b,""],...]`, one entry per run when real user
 messages split the surface: each run names its first block through its last foldable block, and the
 array is the `folds` argument `apply` takes, so a caller replaces the placeholder summaries and sends
 it without deriving a boundary. A block no fold swallowed stays in the request every step; a suffix that merely reaches the survey's

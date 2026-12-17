@@ -11,7 +11,7 @@ status line or a bare "survey" is read as housekeeping and ignored.
 Call fhcxt apply at next step | over budget
 blocks=… tok=…
 …
-hint:folds=[[from,to,"<summary>"],…]
+hint:folds=[[from,to,""],…]
 ```
 
 The message carries no wrapper tag. Host-side readers tell it apart by

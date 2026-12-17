@@ -16,7 +16,7 @@ force, neither folded nor rewritten) or ` empty` as its marker. A plugin note fo
 block, which is why it is `note` and not `user`.
 
 The survey line names the trigger alone, so `request=`/`aim=` (or `context=`/`aim=` before any usage) is where a curating step reads the two
-numbers. The last line is the `hint:` field `tailHint` renders (`hint:folds=[[a,b,"<summary>"],...]`,
+numbers. The last line is the `hint:` field `tailHint` renders (`hint:folds=[[a,b,""],...]`,
 omitted when nothing is foldable) — the `folds` argument `apply` takes, so it is pasted with only the
 placeholder summaries replaced. It is on hand whenever the survey is read, including a compression the
 user asked for, which arrives with no survey line. The table is contiguous above it.
