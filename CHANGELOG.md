@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-20
+
 ### Added
 
 - The plugin registers a system-prompt section (`freehand:context`, order 100) stating that the model manages the context, `<fhcxt>` blocks are plugin-written summary rather than user input, `fhcxt` is called when injected automatically or when the user asks to compress, and a committed `apply` continues the user's task instead of stopping. `index.js`, `test/fhcxt.test.js`, `docs/reference/systemPromptSection.md`, `docs/learn/the-fhcxt-tool.md`, `docs/quick-start/setup.md` updated.
