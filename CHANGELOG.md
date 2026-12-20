@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-20
+
 ### Changed
 
 - The `fhcxt` tool description's `survey` line now says what the table's size line carries: `request=` last request size (`context=` the estimate before any usage), `aim=` fold target size — the only model-visible explanation of those two fields. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
@@ -373,7 +375,8 @@ First public release: the Freehand preset for DeepSeek Harness, ported from
 - Offline test suites (`test/offline.mjs`, `test/features.mjs`) driving the plugin against a session
   stand-in with surface semantics matching `@deepseek-ai/dsh-session`.
 
-[Unreleased]: https://github.com/lsadls/dsh-freehand-context/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/lsadls/dsh-freehand-context/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.3.0
 [2.1.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.1.0
 [2.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v2.0.0
 [1.0.0]: https://github.com/lsadls/dsh-freehand-context/releases/tag/v1.0.0
