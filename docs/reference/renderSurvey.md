@@ -13,7 +13,8 @@ implies) when the step computed one, and the `fixed=system … + tools …` spli
 `#n firstSeq-lastSeq tok preview` — with ` survey`, ` summary` (a plugin note, the only item of its block),
 ` user` (a real utterance, which a fold must go around), ` instructions` (the workspace instructions in
 force, neither folded nor rewritten) or ` empty` as its marker. A plugin note folds like any other
-block, which is why it is `summary` and not `user`.
+block, which is why it is `summary` and not `user`. The preview strips the note's outer
+`<fhcxt>`/`</fhcxt>` wrapper; a user utterance's text is shown untouched.
 
 The survey line names the trigger alone, so `request=`/`aim=` (or `context=`/`aim=` before any usage) is where a curating step reads the two
 numbers. The last line is the `hint:` field `tailHint` renders (`hint:folds=[[a,b,""],...]`,

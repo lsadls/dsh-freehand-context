@@ -890,14 +890,14 @@ test('survey marks real user messages, plugin notes, survey and empty blocks in 
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
   // One mark per block line replaces the `user:`/`summary:` listings, which re-printed seqs and sizes.
   const view = [
-    { seq: 1, role: 'user', text: 'task' },
-    { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
+    { seq: 1, role: 'user', text: '<fhcxt>task</fhcxt>' },
+    { seq: 2, role: 'user', text: '<fhcxt>Next: x\nconclusion</fhcxt>', sourceKind: 'freehand-prune' },
     { seq: 3, role: 'assistant', text: '' },
     { seq: 4, role: 'user', text: 'Use fhcxt | over budget: 1' }
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  assert.match(text, /^#1 1 \S+ user task$/m)
-  assert.match(text, /^#2 2 \S+ summary Next: x/m)
+  assert.match(text, /^#1 1 \S+ user <fhcxt>task<\/fhcxt>$/m)
+  assert.match(text, /^#2 2 \S+ summary Next: x conclusion$/m)
   assert.match(text, /^#3 3 0 empty$/m)
   assert.match(text, /^#4 4 \S+ survey Use fhcxt/m)
   assert.doesNotMatch(text, /not foldable/)

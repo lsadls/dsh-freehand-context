@@ -15,6 +15,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The survey table marks a plugin-note block `summary` instead of `note`, and the role-size split counts plugin notes as `summary`; the delegated listing also marks folded blocks `summary`, matching the system prompt's wording that `<fhcxt>` content is summary. `lib/survey.js`, `lib/prompt.js`, `test/fhcxt.test.js`, `GLOSSARY.md`, `README.md`, `docs/reference/renderSurvey.md`, `docs/reference/curationPrompt.md`, `docs/reference/isUserUtterance.md`, `docs/reference/tailHint.md`, `docs/learn/blocks.md`, `docs/learn/why-user-turns-survive.zh.md` updated.
+- A survey preview strips the outer `<fhcxt>`/`</fhcxt>` wrapper from a plugin-note block; user utterance text keeps any tags verbatim. `lib/survey.js`, `test/fhcxt.test.js`, `docs/reference/renderSurvey.md` updated.
 
 ## [2.1.1] — 2026-12-20
 
