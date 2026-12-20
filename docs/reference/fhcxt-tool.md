@@ -48,7 +48,7 @@ carrying the pre-edit surface and `after` scales that anchor by the calibrated s
 ([`surfaceTokens`](surfaceTokens.md)): `before × surfaceTokens(post) / surfaceTokens(pre)`. The edited
 surface has not been sent yet, and the token meter's heuristic would leave ~19k phantom tokens after a
 large CJK fold. No survey line repeats the change count or the pair.
-On a committed `apply` the reply ends with `You should continue: <last user utterance>`: every folded
+On a committed `apply` the reply ends with `Continue user's last request: <last user utterance>`: every folded
 answer now sits in the transcript as a user-role note, so the newest line no longer marks the question
 in flight; naming the last real user message keeps the model from answering an older one. A refusal
 carries no such line.

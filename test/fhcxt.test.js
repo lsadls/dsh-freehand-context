@@ -2181,7 +2181,7 @@ test('a committed apply names the last user utterance to continue', async () => 
   })
   const result = await tool.execute({ action: 'apply', folds: [[2, 2, 'conclusion']] }, { agent: { session } })
   assert.equal(result.ok, true)
-  assert.match(result.rendered, /\nYou should continue: latest question$/)
+  assert.match(result.rendered, /\nContinue user's last request: latest question$/)
 })
 
 test('the plugin registers its context-management rule on the system prompt once the service is up', () => {
