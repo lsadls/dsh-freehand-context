@@ -13,6 +13,7 @@ import { readFileSync, mkdtempSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  apply,
   blockRanges,
   foldsToItems,
   planEdits,
@@ -2181,4 +2182,35 @@ test('a committed apply names the last user utterance to continue', async () => 
   const result = await tool.execute({ action: 'apply', folds: [[2, 2, 'conclusion']] }, { agent: { session } })
   assert.equal(result.ok, true)
   assert.match(result.rendered, /\nYou should continue: latest question$/)
+})
+
+test('the plugin registers its context-management rule on the system prompt once the service is up', () => {
+  const sections = []
+  const handlers = new Map()
+  let service
+  const ctx = {
+    get: name => (name === 'systemPrompt' ? service : undefined),
+    on: (name, handler) => {
+      handlers.set(name, handler)
+      return () => {}
+    }
+  }
+  apply(ctx)
+  assert.equal(sections.length, 0)
+  service = {
+    section: section => {
+      sections.push(section)
+      return () => {}
+    }
+  }
+  handlers.get('agent/created')()
+  handlers.get('agent/created')()
+  assert.equal(sections.length, 1)
+  const [section] = sections
+  assert.equal(section.name, 'freehand:context')
+  assert.equal(section.order, 100)
+  assert.equal(section.interpolate, false)
+  assert.match(section.text, /<fhcxt>/)
+  assert.match(section.text, /Use fhcxt when it is injected automatically/)
+  assert.match(section.text, /After apply completes, continue the user's task instead of stopping/)
 })

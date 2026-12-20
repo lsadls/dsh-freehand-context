@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The plugin registers a system-prompt section (`freehand:context`, order 100) stating that the model manages the context, `<fhcxt>` blocks are plugin-written summary rather than user input, `fhcxt` is called when injected automatically or when the user asks to compress, and a committed `apply` continues the user's task instead of stopping. `index.js`, `test/fhcxt.test.js`, `docs/reference/systemPromptSection.md`, `docs/learn/the-fhcxt-tool.md`, `docs/quick-start/setup.md` updated.
 - Every note the plugin commits is wrapped in `<fhcxt>…</fhcxt>`: fold summaries, in-place rewrites, added items and retired-line markers leave `commitPlan` tagged, so a transcript of `user`-role items still distinguishes the plugin's own lines from the user's words (text already tagged is left alone). `lib/plan.js`, `test/fhcxt.test.js`, `docs/learn/folding.md`, `GLOSSARY.md`, `docs/reference/fhcxt-tool.md` updated.
 - A committed `apply` reply ends with `You should continue: <last user utterance>`: after folding, every folded answer is a user-role note and the newest line no longer marks the question in flight, so the reply names the last real user message to answer. Refusals carry no such line. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
 

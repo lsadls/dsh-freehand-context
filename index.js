@@ -48,6 +48,19 @@ import { createFhcxtTool } from './lib/tool.js'
 export const name = 'freehand-context'
 
 /**
+ * System-prompt rule for the plugin's half of the contract: the model owns the context, a tagged
+ * `<fhcxt>` block is plugin-written summary rather than user input, the tool is called when the
+ * plugin injects a survey or the user asks to compress, and a committed `apply` resumes the user's
+ * task instead of ending the turn.
+ */
+const SYSTEM_PROMPT_SECTION = {
+  name: 'freehand:context',
+  order: 100,
+  interpolate: false,
+  text: "You manage the entire context yourself. Content inside <fhcxt>…</fhcxt> is summary content written by the plugin, not user input. Use fhcxt when it is injected automatically or when the user asks to compress. After apply completes, continue the user's task instead of stopping."
+}
+
+/**
  * Register the editable-context mirror and the survey line for every agent in this composition.
  * @param ctx - preset-scoped plugin context; listeners are disposed with it.
  * @param config - file placement and survey options.
@@ -164,6 +177,25 @@ export function apply(ctx, config = {}) {
   }
   registerFhcxt()
   ctx.on('agent/created', registerFhcxt)
+
+  // The rule that tells the model what the plugin's notes and `apply` mean is a prompt section, not
+  // a tool definition: the tool schema describes the call, while this states the model's standing
+  // relation to the context and the task. `ctx.get` keeps a composition without `systemPrompt` from
+  // aborting the plugin at mount; `agent/created` retries once the service is up.
+  let promptRegistered = false
+  const registerPrompt = () => {
+    if (promptRegistered) return
+    const systemPrompt = serviceOf('systemPrompt')
+    if (systemPrompt === null) return
+    try {
+      systemPrompt.section(SYSTEM_PROMPT_SECTION)
+      promptRegistered = true
+    } catch (error) {
+      warn(`system prompt section not registered: ${error.message}`)
+    }
+  }
+  registerPrompt()
+  ctx.on('agent/created', registerPrompt)
 
   // The gate a delivered survey table arms: while it is armed, every call but `fhcxt` is refused, so a
   // step spent on another tool cannot cost another cache break for a table that goes

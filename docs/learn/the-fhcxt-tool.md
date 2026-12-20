@@ -44,3 +44,11 @@ leaves the transcript as a run of `user`-role items (the user's words and the pl
 newest line no longer marks the question in flight. The last real user message named there is the one
 to answer; a refusal carries no such line. Each committed note is wrapped in `<fhcxt>…</fhcxt>` by
 `commitPlan`, which is what tells a plugin-written note from a user utterance inside that run.
+
+That distinction is also stated in the system prompt: the plugin registers its own section (see
+[`systemPromptSection`](../reference/systemPromptSection.md)) saying that the model manages the
+context, that `<fhcxt>` content is plugin-written summary rather than user input, to call `fhcxt`
+when it is injected automatically or the user asks to compress, and to continue the user's task
+after `apply` instead of stopping. The section is an ordinary `ctx.systemPrompt.section()`, so a
+persona with `complete: true` still owns the whole prompt and suppresses it; `complete: false`
+keeps it alongside the profile's own prompt.
