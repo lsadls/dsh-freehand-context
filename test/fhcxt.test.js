@@ -785,7 +785,7 @@ test('a retired survey line is committed as the plugin`s own collapse', async ()
     texts.some(text => text.includes('Call fhcxt apply at next step')),
     false
   )
-  assert.ok(texts.includes('[survey retired: 1 message]'))
+  assert.ok(texts.includes('<fhcxt>[survey retired: 1 message]</fhcxt>'))
   const last = session.eventAt(session.seq - 1).data
   const source = last.source ?? last.message.source
   assert.equal(source.kind, 'freehand-collapse')
@@ -1350,8 +1350,8 @@ test('a tool `apply` reports its own before -> after, and no survey line repeats
   assert.equal(result.ok, true)
   // The reply itself carries both numbers: the survey line would be a second copy of them.
   // `after` is the calibrated ratio on the provider anchor: the folded 2000-char result shrinks the
-  // surface model from 564.2 to 4.76, so 66,238 × 4.76/564.2 = 559.
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 559 context tokens.')
+  // surface model from 564.2 to 8.96 (the 15-char `<fhcxt>` wrapper adds 4.2), so 66,238 × 8.96/564.2 = 1,052.
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,052 context tokens.')
   assert.equal(state.status.fresh, false)
   // The usage report that measures the edited surface records the size but publishes no status line.
   assert.deepEqual(state.status.resolveEdit(11960), { text: null })
@@ -1383,7 +1383,7 @@ test('the apply reply prices `after` by the calibrated surface ratio, not the to
   const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
   const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
   assert.equal(result.ok, true)
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 559 context tokens.')
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,052 context tokens.')
 })
 
 test('surfaceTokens prices ASCII at 0.28 and CJK at 1, tool-call arguments included', () => {
@@ -1846,8 +1846,10 @@ test('a retired snapshot leaves the plugin`s own line, a skill its name', async 
     texts.some(text => text.includes('skill body')),
     false
   )
-  assert.ok(texts.includes('skill: domain-modeling — Resolve the domain vocabulary before touching code.'))
-  assert.ok(texts.includes('[superseded snapshot retired: 2 messages]'))
+  assert.ok(
+    texts.includes('<fhcxt>skill: domain-modeling — Resolve the domain vocabulary before touching code.</fhcxt>')
+  )
+  assert.ok(texts.includes('<fhcxt>[superseded snapshot retired: 2 messages]</fhcxt>'))
   assert.ok(texts.some(text => text.includes('runtime 2')))
   const auto = session.eventAt(session.seq - 3).data
   assert.match((auto.source ?? auto.message.source).summary, /retired by the plugin/)
@@ -2103,7 +2105,7 @@ test('the pre-step hook retires the survey lines already on the surface before i
   })
   await hook({ agent: { session }, turn: 2, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
   const texts = appended.map(entry => entry.data?.content?.[0]?.text ?? '')
-  assert.ok(texts.includes('[survey retired: 1 message]'))
+  assert.ok(texts.includes('<fhcxt>[survey retired: 1 message]</fhcxt>'))
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
   assert.ok(texts.some(text => text.startsWith('Call fhcxt apply at next step') && text.includes('hint:folds=')))
   assert.equal(state.gate.armed, true)
@@ -2117,4 +2119,66 @@ test('the old reminder config key still selects the survey line and never stays 
   assert.equal(both.survey, true)
   assert.equal('reminder' in both, false)
   assert.equal(resolveOptions({}, () => {}).survey, DEFAULTS.survey)
+})
+
+test('a committed note is wrapped in <fhcxt> so it never reads as the user', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const session = mutableSession(surface)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const view = buildItems(session, 0)
+  const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
+  const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
+  assert.equal(result.ok, true)
+  const notes = buildItems(session, 0).filter(item => item.sourceKind === 'freehand-prune')
+  assert.deepEqual(
+    notes.map(note => note.text),
+    ['<fhcxt>ran rg</fhcxt>']
+  )
+})
+
+test('a committed apply names the last user utterance to continue', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const items = [
+    { seq: 1, role: 'user', text: 'first question' },
+    { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'out' },
+    { seq: 4, role: 'user', text: 'latest question' },
+    { seq: 5, role: 'assistant', text: 'done' }
+  ]
+  const session = mutableSession(items)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const tool = createFhcxtTool({
+    stateFor: () => state,
+    adopt,
+    options: { maxItemChars: 0 }
+  })
+  const result = await tool.execute({ action: 'apply', folds: [[2, 2, 'conclusion']] }, { agent: { session } })
+  assert.equal(result.ok, true)
+  assert.match(result.rendered, /\nYou should continue: latest question$/)
 })

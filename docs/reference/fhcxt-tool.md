@@ -37,12 +37,21 @@ writes a useless note.
 `folds` sent as a JSON-encoded string is parsed into its array; a non-array or invalid string is
 refused whole with the table size instead of being iterated character by character.
 
+Every text the plugin writes into the surface — a fold summary, an in-place rewrite, an added note, a
+retired-line marker — is committed wrapped in `<fhcxt>…</fhcxt>`. A note is a `user`-role item, so the
+tag is what marks it as plugin-written in a transcript that otherwise shows the user's own words and
+the folded past as one run of user messages; text that already carries the tag is not wrapped twice.
+
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request
 carrying the pre-edit surface and `after` scales that anchor by the calibrated surface ratio
 ([`surfaceTokens`](surfaceTokens.md)): `before × surfaceTokens(post) / surfaceTokens(pre)`. The edited
 surface has not been sent yet, and the token meter's heuristic would leave ~19k phantom tokens after a
 large CJK fold. No survey line repeats the change count or the pair.
+On a committed `apply` the reply ends with `You should continue: <last user utterance>`: every folded
+answer now sits in the transcript as a user-role note, so the newest line no longer marks the question
+in flight; naming the last real user message keeps the model from answering an older one. A refusal
+carries no such line.
 
 `recall` takes `range: [[fromSeq, toSeq], ...]` and returns the originals inside those spans, each headed with the fold it belongs to; a seq already returned is not repeated, and unmatched seqs are listed on a trailing `skipped:` line grouped by reason, consecutive runs compressed to `a-b`. The seqs are the folded originals' own seqs, not the replacement note's seq: a note's seq is itself a replacement event and is reported as `not in any fold`. It reads the log only: the original texts are never deleted, so undo costs a read, not a re-run, and needs no files on disk.
 

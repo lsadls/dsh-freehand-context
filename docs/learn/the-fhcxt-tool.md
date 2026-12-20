@@ -39,3 +39,8 @@ yet, so `after` is that anchor scaled by the calibrated surface ratio — `befor
 surfaceTokens(post) / surfaceTokens(pre)`, see [`surfaceTokens`](../reference/surfaceTokens.md). The
 token meter's chars/4 heuristic undercounts ASCII and answered 27,801 where the next request reported
 8,695 after a large CJK fold.
+On a committed `apply` the reply ends with `You should continue: <last user utterance>`: the fold
+leaves the transcript as a run of `user`-role items (the user's words and the plugin's notes), so the
+newest line no longer marks the question in flight. The last real user message named there is the one
+to answer; a refusal carries no such line. Each committed note is wrapped in `<fhcxt>…</fhcxt>` by
+`commitPlan`, which is what tells a plugin-written note from a user utterance inside that run.

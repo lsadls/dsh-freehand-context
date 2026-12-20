@@ -50,7 +50,8 @@ _Avoid_: current prompt, active rules
 
 **Note**:
 A user-role **Item** the plugin wrote itself — the **Summary** of a **Fold**, or an edit's
-replacement. Editable history, unlike a **User utterance**.
+replacement — committed wrapped in `<fhcxt>…</fhcxt>` so it never reads as the user's own words.
+Editable history, unlike a **User utterance**.
 _Avoid_: fold message, synthetic message
 
 ## Folding
