@@ -161,7 +161,7 @@ The **Runs** the **Survey** names in its `hint:` field: every foldable **Block**
 _Avoid_: hint, suggestion, recommendation
 
 **Survey**:
-The **Block** table, its size summary and the **Fold shape**, printed on demand.
+The **Block** table, its size line and the **Fold shape**, printed on demand.
 _Avoid_: report, listing, map
 
 **Step**:

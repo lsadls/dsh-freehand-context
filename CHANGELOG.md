@@ -13,7 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Removed
 
-- The survey table no longer prints `blocks=`, `tok=`, the survey count (`surveys=`), the per-role token split or `fixed=system … + tools …`: a fold is chosen from the block lines and the `hint:` array, so those counts rode on every survey without changing a decision. The size line (`request=`/`context=` with `aim=`), the block lines and the `hint:` stay. `lib/survey.js`, `test/fhcxt.test.js`, `docs/reference/renderSurvey.md`, `docs/learn/the-survey-line.md`, `docs/learn/the-fhcxt-tool.md`, `docs/reference/contextBreakdown.md` updated.
+- The survey table no longer prints `blocks=`, `tok=`, the survey count (`surveys=`), the per-role token split, `fixed=system … + tools …` or each block's own size: a fold is chosen from the block lines (`#n firstSeq-lastSeq [mark] preview`) and the `hint:` array, so those counts rode on every survey without changing a decision. The size line (`request=`/`context=` with `aim=`), the block lines and the `hint:` stay; `renderSurvey` no longer prices its view. `lib/survey.js`, `lib/surface.js`, `lib/surveyText.js`, `test/fhcxt.test.js`, `docs/reference/renderSurvey.md`, `docs/learn/the-survey-line.md`, `docs/learn/the-fhcxt-tool.md`, `docs/reference/contextBreakdown.md`, `GLOSSARY.md` updated.
 
 ### Fixed
 

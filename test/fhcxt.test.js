@@ -28,7 +28,8 @@ import {
   surveyText,
   parseCurationPlan,
   curationPrompt,
-  contextBreakdown
+  contextBreakdown,
+  withPrices
 } from '../index.js'
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
@@ -887,10 +888,10 @@ test('survey marks real user messages, plugin notes, survey and empty blocks in 
     { seq: 4, role: 'user', text: 'Use fhcxt | over budget: 1' }
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  assert.match(text, /^#1 1 \S+ user <summary>task<\/summary>$/m)
-  assert.match(text, /^#2 2 \S+ summary Next: x conclusion$/m)
-  assert.match(text, /^#3 3 0 empty$/m)
-  assert.match(text, /^#4 4 \S+ survey Use fhcxt/m)
+  assert.match(text, /^#1 1 user <summary>task<\/summary>$/m)
+  assert.match(text, /^#2 2 summary Next: x conclusion$/m)
+  assert.match(text, /^#3 3 empty$/m)
+  assert.match(text, /^#4 4 survey Use fhcxt/m)
   assert.doesNotMatch(text, /not foldable/)
   assert.doesNotMatch(text, /, drop\)/)
 })
@@ -1566,18 +1567,18 @@ test('survey drops the fixed split: it prices what no edit can reach', () => {
   assert.doesNotMatch(text, /fixed=/)
 })
 
-test('survey prices its block table from the measured nodes', () => {
+test('withPrices writes the measured node prices into the items it prices', () => {
   const state = freshState({
     nodes: new Map([
       [3, 4321],
       [5, 1234]
     ])
   })
-  const text = renderSurvey({ session: sessionOf(surface), state })
-  // Items 3 and 5 are the measured ones: the block table must use the node price; before this, only
-  // the survey line was priced and survey reported estimates.
-  assert.match(text, /^#2 2-3 4\.3k/m)
-  assert.match(text, /^#4 5 1\.2k/m)
+  // The block lines print no size, so the node price is pinned here: the survey line prices its view
+  // with it before measuring, and a measured seq must keep the harness price over the heuristic.
+  const bySeq = new Map(withPrices(surface, state.survey).map(item => [item.seq, item.tokens]))
+  assert.equal(bySeq.get(3), 4321)
+  assert.equal(bySeq.get(5), 1234)
 })
 
 test('resolveContextPath expands ~, keeps relative paths in the workspace, and scopes by session', () => {
@@ -1659,8 +1660,8 @@ test('survey marks the instruction snapshot in force', () => {
     state: freshState(),
     options: { maxItemChars: 0 }
   })
-  assert.match(text, /^#4 4 \S+ instructions AGENTS v2$/m)
-  assert.match(text, /^#1 1 \S+ summary AGENTS v1$/m)
+  assert.match(text, /^#4 4 instructions AGENTS v2$/m)
+  assert.match(text, /^#1 1 summary AGENTS v1$/m)
 })
 
 test('a retired instruction snapshot is committed as the plugin`s own collapse', async () => {
