@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.1] — 2026-12-20
+
 ### Changed
 
 - The `fhcxt` tool description, `range` schema, empty-recall refusal and docs now state that `recall` takes the folded originals' own seqs, not the replacement note's seq; passing a note seq is reported as `not in any fold`.
