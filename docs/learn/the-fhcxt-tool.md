@@ -44,7 +44,7 @@ leaves the transcript as a run of `user`-role items (the user's words and the pl
 newest line no longer marks the question in flight. The last real user message named there is the one
 to answer; a refusal carries no such line. Each fold summary is wrapped in `<summary>…</summary>` by
 `commitPlan`, which is what tells a plugin-written summary from a user utterance inside that run; an
-in-place rewrite or an added item stays plain.
+in-place rewrite, an added item or a retirement's own line stays plain.
 
 That distinction is also stated in the system prompt: the plugin registers its own section (see
 [`systemPromptSection`](../reference/systemPromptSection.md)) saying that the model manages the

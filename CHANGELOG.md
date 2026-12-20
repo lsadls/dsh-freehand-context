@@ -12,8 +12,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Only a fold's summary text is committed wrapped in `<summary>…</summary>`: an in-place rewrite, an added item and a retired line stay plain — wrapping every note was a bug. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md`, `docs/learn/folding.md`, `GLOSSARY.md` updated.
-- The `[...]` placeholder lines the plugin wrote after every prune or retirement are gone: a retired line (`[survey retired: N messages]`, `[superseded snapshot retired: N messages]`) and a pruned range (`[context pruned: N messages]`) commit empty text, and a dropped tool result is left empty (`[pruned]` removed), so no marker pollutes the context. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/planEdits.md` updated.
+- Only a fold's summary text is committed wrapped in `<summary>…</summary>`: an in-place rewrite, an added item and a retirement's own line stay plain — wrapping every note was a bug. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md`, `docs/learn/folding.md`, `GLOSSARY.md` updated.
+- The `[...]` placeholder lines the plugin wrote after every prune or retirement are gone: a retirement that leaves no text (`[survey retired: N messages]`, `[superseded snapshot retired: N messages]`) and a pruned range (`[context pruned: N messages]`) commit empty text, and a dropped tool result is left empty (`[pruned]` removed), so no marker pollutes the context. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/planEdits.md` updated.
 
 ## [2.2.0] — 2026-12-20
 
