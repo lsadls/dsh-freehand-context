@@ -23,7 +23,7 @@ mount:
 
 It brings no preset and no persona: the profile keeps its prompt and its tools, and this package adds
 the context file, the survey message, the `fhcxt` tool and one short system-prompt section stating
-how the model treats `<fhcxt>` notes and a committed `apply`.
+how the model treats `<summary>` notes and a committed `apply`.
 
 ## 2. Change the configuration
 

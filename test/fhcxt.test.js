@@ -389,14 +389,14 @@ test('a span that separates a tool call from its result is refused', () => {
   assert.match(plan.reject, /tool call "c1"/)
 })
 
-test('a dropped tool result is shortened to [pruned], a dropped call-carrying reply is kept', () => {
+test('a dropped tool result is emptied, a dropped call-carrying reply is kept', () => {
   const plan = planEdits({
     view: surface,
     document: { items: [{ seq: 1 }, { seq: 4 }, { seq: 5 }] },
     knownSeqs: known
   })
   assert.equal(plan.reject, undefined)
-  assert.ok(plan.edits.some(edit => edit.seq === 3 && edit.text === '[pruned]'))
+  assert.ok(plan.edits.some(edit => edit.seq === 3 && edit.text === ''))
 })
 
 test('approxTokens keeps ASCII at ~4 chars per token and CJK at ~1', () => {
@@ -786,7 +786,11 @@ test('a retired survey line is committed as the plugin`s own collapse', async ()
     texts.some(text => text.includes('Call fhcxt apply at next step')),
     false
   )
-  assert.ok(texts.includes('<fhcxt>[survey retired: 1 message]</fhcxt>'))
+  assert.equal(
+    texts.some(text => text.includes('survey retired')),
+    false
+  )
+  assert.ok(texts.includes(''))
   const last = session.eventAt(session.seq - 1).data
   const source = last.source ?? last.message.source
   assert.equal(source.kind, 'freehand-collapse')
@@ -890,13 +894,13 @@ test('survey marks real user messages, plugin notes, survey and empty blocks in 
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
   // One mark per block line replaces the `user:`/`summary:` listings, which re-printed seqs and sizes.
   const view = [
-    { seq: 1, role: 'user', text: '<fhcxt>task</fhcxt>' },
-    { seq: 2, role: 'user', text: '<fhcxt>Next: x\nconclusion</fhcxt>', sourceKind: 'freehand-prune' },
+    { seq: 1, role: 'user', text: '<summary>task</summary>' },
+    { seq: 2, role: 'user', text: '<summary>Next: x\nconclusion</summary>', sourceKind: 'freehand-prune' },
     { seq: 3, role: 'assistant', text: '' },
     { seq: 4, role: 'user', text: 'Use fhcxt | over budget: 1' }
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  assert.match(text, /^#1 1 \S+ user <fhcxt>task<\/fhcxt>$/m)
+  assert.match(text, /^#1 1 \S+ user <summary>task<\/summary>$/m)
   assert.match(text, /^#2 2 \S+ summary Next: x conclusion$/m)
   assert.match(text, /^#3 3 0 empty$/m)
   assert.match(text, /^#4 4 \S+ survey Use fhcxt/m)
@@ -1351,8 +1355,8 @@ test('a tool `apply` reports its own before -> after, and no survey line repeats
   assert.equal(result.ok, true)
   // The reply itself carries both numbers: the survey line would be a second copy of them.
   // `after` is the calibrated ratio on the provider anchor: the folded 2000-char result shrinks the
-  // surface model from 564.2 to 8.96 (the 15-char `<fhcxt>` wrapper adds 4.2), so 66,238 × 8.96/564.2 = 1,052.
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,052 context tokens.')
+  // surface model from 564.2 to 10.08 (the 19-char `<summary>` wrapper adds 5.32), so 66,238 × 10.08/564.2 = 1,183.
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,183 context tokens.')
   assert.equal(state.status.fresh, false)
   // The usage report that measures the edited surface records the size but publishes no status line.
   assert.deepEqual(state.status.resolveEdit(11960), { text: null })
@@ -1384,7 +1388,7 @@ test('the apply reply prices `after` by the calibrated surface ratio, not the to
   const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'ran rg' }])
   const result = await adopt(session, state, JSON.stringify({ items }), 'tool')
   assert.equal(result.ok, true)
-  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,052 context tokens.')
+  assert.equal(state.status.text, 'context edit applied: 1 change, 66,238 -> 1,183 context tokens.')
 })
 
 test('surfaceTokens prices ASCII at 0.28 and CJK at 1, tool-call arguments included', () => {
@@ -1847,10 +1851,12 @@ test('a retired snapshot leaves the plugin`s own line, a skill its name', async 
     texts.some(text => text.includes('skill body')),
     false
   )
-  assert.ok(
-    texts.includes('<fhcxt>skill: domain-modeling — Resolve the domain vocabulary before touching code.</fhcxt>')
+  assert.ok(texts.includes('skill: domain-modeling — Resolve the domain vocabulary before touching code.'))
+  assert.equal(
+    texts.some(text => text.includes('superseded snapshot retired')),
+    false
   )
-  assert.ok(texts.includes('<fhcxt>[superseded snapshot retired: 2 messages]</fhcxt>'))
+  assert.equal(texts.filter(text => text === '').length, 2)
   assert.ok(texts.some(text => text.includes('runtime 2')))
   const auto = session.eventAt(session.seq - 3).data
   assert.match((auto.source ?? auto.message.source).summary, /retired by the plugin/)
@@ -1958,7 +1964,7 @@ test('a delivered survey table stays on the surface until its apply lands', asyn
     curate: async () => ({}),
     registerFhcxt: () => {}
   })
-  const isRetirement = event => String(event.data.content?.[0]?.text ?? '').includes('[survey retired')
+  const isRetirement = entry => entry.data?.source?.kind === 'freehand-collapse'
 
   await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
   assert.equal(state.gate.armed, true)
@@ -2106,7 +2112,11 @@ test('the pre-step hook retires the survey lines already on the surface before i
   })
   await hook({ agent: { session }, turn: 2, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
   const texts = appended.map(entry => entry.data?.content?.[0]?.text ?? '')
-  assert.ok(texts.includes('<fhcxt>[survey retired: 1 message]</fhcxt>'))
+  assert.ok(appended.some(entry => entry.data?.source?.kind === 'freehand-collapse'))
+  assert.equal(
+    texts.some(text => text.includes('survey retired')),
+    false
+  )
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
   assert.ok(texts.some(text => text.startsWith('Call fhcxt apply at next step') && text.includes('hint:folds=')))
   assert.equal(state.gate.armed, true)
@@ -2122,7 +2132,7 @@ test('the old reminder config key still selects the survey line and never stays 
   assert.equal(resolveOptions({}, () => {}).survey, DEFAULTS.survey)
 })
 
-test('a committed note is wrapped in <fhcxt> so it never reads as the user', async () => {
+test('a committed fold summary is wrapped in <summary> so it never reads as the user', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
   const session = mutableSession(surface)
   const state = createState({
@@ -2146,8 +2156,49 @@ test('a committed note is wrapped in <fhcxt> so it never reads as the user', asy
   const notes = buildItems(session, 0).filter(item => item.sourceKind === 'freehand-prune')
   assert.deepEqual(
     notes.map(note => note.text),
-    ['<fhcxt>ran rg</fhcxt>']
+    ['<summary>ran rg</summary>']
   )
+})
+
+test('an in-place rewrite and an added item are not tagged, only the fold summary is', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fhcxt-'))
+  const items = [
+    { seq: 1, role: 'user', text: 'go' },
+    { seq: 2, role: 'assistant', text: '', toolCalls: [call('c1')] },
+    { seq: 3, role: 'tool', callId: 'c1', text: 'x'.repeat(2000) },
+    { seq: 4, role: 'user', text: 'old note', sourceKind: 'freehand-prune' },
+    { seq: 5, role: 'assistant', text: 'done' }
+  ]
+  const session = mutableSession(items)
+  const state = createState({
+    path: join(dir, 'context.json'),
+    workspace: dir,
+    tokenMeter: null,
+    sessionProjections: null,
+    seq: 0
+  })
+  const { write } = createMirror({ debug: () => {} })
+  const { adopt } = createCuration({
+    options: { maxItemChars: 0 },
+    debug: () => {},
+    write,
+    estimate: () => ({ contextTokens: 100 })
+  })
+  const document = {
+    items: [
+      { seq: 1 },
+      { replaces: [2, 3], text: 'fold summary' },
+      { seq: 4, text: 'new note' },
+      { seq: 5 },
+      { role: 'user', text: 'added note' }
+    ]
+  }
+  const result = await adopt(session, state, JSON.stringify(document), 'tool')
+  assert.equal(result.ok, true)
+  const texts = buildItems(session, 0).map(item => item.text)
+  assert.ok(texts.includes('<summary>fold summary</summary>'))
+  assert.ok(texts.includes('new note'))
+  assert.ok(texts.includes('added note'))
 })
 
 test('a committed apply names the last user utterance to continue', async () => {
@@ -2210,7 +2261,7 @@ test('the plugin registers its context-management rule on the system prompt once
   assert.equal(section.name, 'freehand:context')
   assert.equal(section.order, 100)
   assert.equal(section.interpolate, false)
-  assert.match(section.text, /<fhcxt>/)
+  assert.match(section.text, /<summary>/)
   assert.match(section.text, /Use fhcxt when it is injected automatically/)
   assert.match(section.text, /After apply completes, continue the user's task instead of stopping/)
 })

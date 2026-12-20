@@ -14,16 +14,16 @@ the model read.
 A successful plan is `{ edits, ranges, adds }`: no notes, because an applied edit's status carries the
 outcome alone and every refusal states its own reason. A range may carry `auto: true`, which marks a
 retired snapshot rather than a fold the model asked for; `commitPlan` writes it with
-`source.kind: 'freehand-collapse'` instead of `'freehand-prune'`, a `[superseded snapshot retired: N
-messages]` placeholder where it leaves no text, and the summary `a superseded snapshot retired by the
-plugin`. A survey line carries `auto: 'survey'` instead: it retires the same way, with the
-placeholder `[survey retired: N messages]` and the summary `a survey line retired by the plugin`,
-and it never shares a range with a snapshot, so each retirement says what it retired.
+`source.kind: 'freehand-collapse'` instead of `'freehand-prune'` and the summary `a superseded
+snapshot retired by the plugin`; a retirement that leaves no text writes an empty line (no
+placeholder). A survey line carries `auto: 'survey'` instead: it retires the same way, with the
+summary `a survey line retired by the plugin`, and it never shares a range with a snapshot, so
+each retirement says what it retired.
 
 Survey lines are retired here for the same reason the snapshots are: the plugin re-injects the line
 every step, so an old copy is dead weight whether or not the model kept it. Only a survey line inside
 `knownSeqs` is touched — the model has to have read it — and keeping it or rewriting it changes
-nothing, because the whole block is replaced by the placeholder. That is why
+nothing, because the whole block is replaced by an empty line. That is why
 [`tailHint`](tailHint.md) never names a survey line as a fold endpoint.
 
 The pre-step hook commits these survey ranges on its own before injecting a new table, so an

@@ -49,7 +49,7 @@ export const name = 'freehand-context'
 
 /**
  * System-prompt rule for the plugin's half of the contract: the model owns the context, a tagged
- * `<fhcxt>` block is plugin-written summary rather than user input, the tool is called when the
+ * `<summary>` block is plugin-written summary rather than user input, the tool is called when the
  * plugin injects a survey or the user asks to compress, and a committed `apply` resumes the user's
  * task instead of ending the turn.
  */
@@ -57,7 +57,7 @@ const SYSTEM_PROMPT_SECTION = {
   name: 'freehand:context',
   order: 100,
   interpolate: false,
-  text: "You manage the entire context yourself. Content inside <fhcxt>…</fhcxt> is summary content written by the plugin, not user input. Use fhcxt when it is injected automatically or when the user asks to compress. After apply completes, continue the user's task instead of stopping."
+  text: "You manage the entire context yourself. Content inside <summary>…</summary> is summary content written by the plugin, not user input. Use fhcxt when it is injected automatically or when the user asks to compress. After apply completes, continue the user's task instead of stopping."
 }
 
 /**

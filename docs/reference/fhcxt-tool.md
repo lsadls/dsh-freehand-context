@@ -37,10 +37,11 @@ writes a useless note.
 `folds` sent as a JSON-encoded string is parsed into its array; a non-array or invalid string is
 refused whole with the table size instead of being iterated character by character.
 
-Every text the plugin writes into the surface — a fold summary, an in-place rewrite, an added note, a
-retired-line marker — is committed wrapped in `<fhcxt>…</fhcxt>`. A note is a `user`-role item, so the
-tag is what marks it as plugin-written in a transcript that otherwise shows the user's own words and
-the folded past as one run of user messages; text that already carries the tag is not wrapped twice.
+Only the summary a fold writes is committed wrapped in `<summary>…</summary>`. A summary is a
+`user`-role item, so the tag is what marks it as plugin-written in a transcript that otherwise shows
+the user's own words and the folded past as one run of user messages; text that already carries the
+tag is not wrapped twice. An in-place rewrite, an added item and a retired line are not summaries
+and stay plain; a retired line is left empty.
 
 A committed `apply` answers with `context edit applied: N changes, <before> -> <after> context tokens.`
 The reply is the only place the model reads that outcome: `before` is the provider count of the request

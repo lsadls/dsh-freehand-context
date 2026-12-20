@@ -50,7 +50,8 @@ _Avoid_: current prompt, active rules
 
 **Note**:
 A user-role **Item** the plugin wrote itself — the **Summary** of a **Fold**, or an edit's
-replacement — committed wrapped in `<fhcxt>…</fhcxt>` so it never reads as the user's own words.
+replacement. A **Fold**'s **Summary** is committed wrapped in `<summary>…</summary>` so it never
+reads as the user's own words; another note stays plain.
 Editable history, unlike a **User utterance**; a block holding one note is marked `summary` in the
 survey table and delegated listing.
 _Avoid_: fold message, synthetic message

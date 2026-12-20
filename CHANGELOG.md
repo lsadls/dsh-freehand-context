@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The plugin-written note wrapper is renamed `<fhcxt>…</fhcxt>` → `<summary>…</summary>` across the system-prompt section, `commitPlan`, the survey preview strip, docs and tests. `lib/plan.js`, `lib/survey.js`, `index.js`, `test/fhcxt.test.js`, `GLOSSARY.md`, `docs/reference/fhcxt-tool.md`, `docs/reference/renderSurvey.md`, `docs/reference/systemPromptSection.md`, `docs/learn/folding.md`, `docs/learn/the-fhcxt-tool.md`, `docs/quick-start/setup.md` updated.
+
+### Fixed
+
+- Only a fold's summary text is committed wrapped in `<summary>…</summary>`: an in-place rewrite, an added item and a retired line stay plain — wrapping every note was a bug. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md`, `docs/learn/folding.md`, `GLOSSARY.md` updated.
+- The `[...]` placeholder lines the plugin wrote after every prune or retirement are gone: a retired line (`[survey retired: N messages]`, `[superseded snapshot retired: N messages]`) and a pruned range (`[context pruned: N messages]`) commit empty text, and a dropped tool result is left empty (`[pruned]` removed), so no marker pollutes the context. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/planEdits.md` updated.
+
 ## [2.2.0] — 2026-12-20
 
 ### Added
