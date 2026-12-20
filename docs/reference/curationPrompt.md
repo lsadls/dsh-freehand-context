@@ -9,7 +9,7 @@ it stays out of every range.
 The listing numbers blocks from `blocks(view)`, the same table `parseCurationPlan` resolves the reply
 against, so no second numbering exists to disagree with it.
 The rules are stated in full in the prompt itself — the auxiliary model never sees this
-package's docs or the main model's tool schema — and a block marked `note` (the note a previous fold
+package's docs or the main model's tool schema — and a block marked `summary` (the note a previous fold
 or a retired snapshot left) is named as already compressed: never folded on its own, kept inside a
 range only when the range covers the blocks around it. The summary it asks for states the conclusions only — no `Next:` line and no narration of what happened.
 

@@ -28,7 +28,7 @@ message whose `sourceKind` is not `user`, which [`curateHints`](curateHints.md) 
 the shrinkable surface — is trimmed the same way: it is already compressed, so a fold of one alone buys
 a second-generation summary of a summary and saves nothing. Between two foldable blocks it stays inside
 the span, where a fold subsumes it and it leaves the request. `blocks(view)` reports this as the block's
-`folded` mark, judged by the same `isPluginNote` predicate `survey` uses for its `note` mark: a surface
+`folded` mark, judged by the same `isPluginNote` predicate `survey` uses for its `summary` mark: a surface
 item carries the host's `source.kind` stamp and never the mirror's `replaces` field.
 
 A block that is illegal on its own splits the runs as well, judged by the same `foldRangeProblem` the

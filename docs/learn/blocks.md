@@ -7,7 +7,7 @@ document kept it, because the line is re-injected every step and an old copy can
 again. `tailHint` therefore trims a survey block from a run's endpoints — an entry spent on one
 buys a summary of a line that is already gone — and a survey block sitting between two foldable blocks
 stays inside the span and is swallowed for free. A plugin note is a block
-as well and folds like any other: the table marks it ` note`, never ` user`, because `user` marks the
+as well and folds like any other: the table marks it ` summary`, never ` user`, because `user` marks the
 user utterances a fold has to go around, and a note is editable history. `fhcxt` numbers blocks in
 table order; the delegated prompt and the survey table use the same numbers, so a plan that reads
 correctly folds the intended span.

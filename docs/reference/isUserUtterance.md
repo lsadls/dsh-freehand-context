@@ -12,7 +12,7 @@ An injected snapshot is editable history: a later one supersedes the whole docum
 skill is dead weight. The one exception is the workspace instructions in force, which
 [`instructionAuthority`](instructionAuthority.md) names and the validators protect.
 
-`renderSurvey` uses it to tell a ` user` block from the plugin's own ` note` history, and the plan
+`renderSurvey` uses it to tell a ` user` block from the plugin's own ` summary` history, and the plan
 validator, the delegated plan parser and the tool's `apply` entry all use it: a user utterance is kept
 verbatim and in order, so it is neither rewritten in place nor covered by a fold span.
 

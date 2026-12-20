@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows
 - Every note the plugin commits is wrapped in `<fhcxt>…</fhcxt>`: fold summaries, in-place rewrites, added items and retired-line markers leave `commitPlan` tagged, so a transcript of `user`-role items still distinguishes the plugin's own lines from the user's words (text already tagged is left alone). `lib/plan.js`, `test/fhcxt.test.js`, `docs/learn/folding.md`, `GLOSSARY.md`, `docs/reference/fhcxt-tool.md` updated.
 - A committed `apply` reply ends with `You should continue: <last user utterance>`: after folding, every folded answer is a user-role note and the newest line no longer marks the question in flight, so the reply names the last real user message to answer. Refusals carry no such line. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
 
+### Changed
+
+- The survey table marks a plugin-note block `summary` instead of `note`, and the role-size split counts plugin notes as `summary`; the delegated listing also marks folded blocks `summary`, matching the system prompt's wording that `<fhcxt>` content is summary. `lib/survey.js`, `lib/prompt.js`, `test/fhcxt.test.js`, `GLOSSARY.md`, `README.md`, `docs/reference/renderSurvey.md`, `docs/reference/curationPrompt.md`, `docs/reference/isUserUtterance.md`, `docs/reference/tailHint.md`, `docs/learn/blocks.md`, `docs/learn/why-user-turns-survive.zh.md` updated.
+
 ## [2.1.1] — 2026-12-20
 
 ### Changed

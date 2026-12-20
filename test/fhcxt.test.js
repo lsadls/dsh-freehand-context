@@ -873,7 +873,7 @@ test('survey prints one size line: the provider request wins over the estimate, 
   assert.doesNotMatch(text, /^context=/m)
 })
 
-test('survey counts plugin notes as note, not as user', () => {
+test('survey counts plugin notes as summary, not as user', () => {
   // Counting both as `user` read as untouchable messages where only the person's were: a fold note is
   // user-role but editable history, so the role split uses the same split the block marks print.
   const view = [
@@ -882,13 +882,13 @@ test('survey counts plugin notes as note, not as user', () => {
     { seq: 3, role: 'assistant', text: 'answer' }
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  assert.match(text, /^assistant=1\/\S+ \| note=1\/\S+ \| user=1\/\S+$/m)
+  assert.match(text, /^assistant=1\/\S+ \| summary=1\/\S+ \| user=1\/\S+$/m)
 })
 
 test('survey marks real user messages, plugin notes, survey and empty blocks in the table', () => {
   // A fold note is user-role but editable history: `isUserUtterance` excludes it, so the table
   // has to mark it apart from a real message or the model reads its own note as untouchable evidence.
-  // One mark per block line replaces the `user:`/`note:` listings, which re-printed seqs and sizes.
+  // One mark per block line replaces the `user:`/`summary:` listings, which re-printed seqs and sizes.
   const view = [
     { seq: 1, role: 'user', text: 'task' },
     { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
@@ -897,7 +897,7 @@ test('survey marks real user messages, plugin notes, survey and empty blocks in 
   ]
   const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
   assert.match(text, /^#1 1 \S+ user task$/m)
-  assert.match(text, /^#2 2 \S+ note Next: x/m)
+  assert.match(text, /^#2 2 \S+ summary Next: x/m)
   assert.match(text, /^#3 3 0 empty$/m)
   assert.match(text, /^#4 4 \S+ survey Use fhcxt/m)
   assert.doesNotMatch(text, /not foldable/)
@@ -1672,7 +1672,7 @@ test('survey marks the instruction snapshot in force', () => {
     options: { maxItemChars: 0 }
   })
   assert.match(text, /^#4 4 \S+ instructions AGENTS v2$/m)
-  assert.match(text, /^#1 1 \S+ note AGENTS v1$/m)
+  assert.match(text, /^#1 1 \S+ summary AGENTS v1$/m)
 })
 
 test('a retired instruction snapshot is committed as the plugin`s own collapse', async () => {
