@@ -9,7 +9,8 @@ status line or a bare "survey" is read as housekeeping and ignored.
 
 ```text
 Call fhcxt apply at next step | over budget
-blocks=… tok=…
+request=… aim=…
+#1 …
 …
 hint:folds=[[from,to,""],…]
 ```
@@ -30,8 +31,8 @@ model's priority order — the plugin's "fold now" then comes back quoted as a u
 | `fhcxt status: …`                 | a refusal, a file edit's `before -> after` pair, or a delegated fold's outcome, announced once; a tool `apply` reports its own pair in the reply, so it adds no line               |
 
 Everything the line deliberately does not carry is in the survey table, which the pre-step hook
-appends to it after those lines: the foldable size, the aim, the fold spans and the per-role
-split. The table the model would have had to ask for with `fhcxt survey` is rendered on the spot, so
+appends to it after those lines: the size line with its `aim=`, the block lines and the `hint:` fold
+spans. The table the model would have had to ask for with `fhcxt survey` is rendered on the spot, so
 a step the plugin calls to curate folds from evidence it already has instead of spending a round
 trip on a table the plugin can produce itself. A silent step carries no table either: the survey
 costs tokens on every step that carries it, so it arrives with the trigger that needs it.

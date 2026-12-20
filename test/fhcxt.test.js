@@ -28,8 +28,7 @@ import {
   surveyText,
   parseCurationPlan,
   curationPrompt,
-  contextBreakdown,
-  withPrices
+  contextBreakdown
 } from '../index.js'
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
@@ -854,15 +853,15 @@ test('survey carries the size and the aim, so the survey line names only the tri
   assert.doesNotMatch(renderSurvey({ session: sessionOf(view), state: quiet, options: { maxItemChars: 0 } }), /aim=/)
 })
 
-test('survey prints the block count and no item count', () => {
-  // `items=` counted surface items with survey lines removed while block numbers include them, so the
-  // two numbers differ; a model reading `items=` as the block count folds one block too far. The block
-  // count alone is the numbering basis, so the item count is not printed at all.
-  const lines = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } }).split(
-    '\n'
-  )
-  assert.match(lines[0], /^blocks=4 tok=/)
-  assert.doesNotMatch(lines[0], /items=/)
+test('survey prints no block count, total, survey count or role split: the block lines and the hint are the payload', () => {
+  // Counts no fold decision reads were dropped: a fold is chosen from the block lines and the `hint:`
+  // array, so `blocks=`, `tok=`, the survey count and the per-role totals rode on every survey for nothing.
+  const text = renderSurvey({ session: sessionOf(surface), state: freshState(), options: { maxItemChars: 0 } })
+  assert.doesNotMatch(text, /^blocks=/m)
+  assert.doesNotMatch(text, /items=/)
+  assert.doesNotMatch(text, /tok=/)
+  assert.doesNotMatch(text, /surveys=/)
+  assert.doesNotMatch(text, /^assistant=/m)
 })
 
 test('survey prints one size line: the provider request wins over the estimate, and aim rides on it', () => {
@@ -875,18 +874,6 @@ test('survey prints one size line: the provider request wins over the estimate, 
   const text = renderSurvey({ session: sessionOf(view), state, options: { maxItemChars: 0 } })
   assert.match(text, /^request=27k aim=500$/m)
   assert.doesNotMatch(text, /^context=/m)
-})
-
-test('survey counts plugin notes as summary, not as user', () => {
-  // Counting both as `user` read as untouchable messages where only the person's were: a fold note is
-  // user-role but editable history, so the role split uses the same split the block marks print.
-  const view = [
-    { seq: 1, role: 'user', text: 'task' },
-    { seq: 2, role: 'user', text: 'Next: x\nconclusion', sourceKind: 'freehand-prune' },
-    { seq: 3, role: 'assistant', text: 'answer' }
-  ]
-  const text = renderSurvey({ session: sessionOf(view), state: freshState(), options: { maxItemChars: 0 } })
-  assert.match(text, /^assistant=1\/\S+ \| summary=1\/\S+ \| user=1\/\S+$/m)
 })
 
 test('survey marks real user messages, plugin notes, survey and empty blocks in the table', () => {
@@ -1573,13 +1560,13 @@ test('contextBreakdown unwraps the projection envelope and rejects a bare read',
   assert.equal(contextBreakdown({ seq: 3 }, null), null)
 })
 
-test('survey prints the immovable split when the harness reported one', () => {
+test('survey drops the fixed split: it prices what no edit can reach', () => {
   const state = freshState({ breakdown: { systemTokens: 1234, toolsTokens: 567 } })
   const text = renderSurvey({ session: sessionOf(surface), state })
-  assert.match(text, /^fixed=system 1\.2k \+ tools 567$/m)
+  assert.doesNotMatch(text, /fixed=/)
 })
 
-test('survey prices its table and role split from the measured nodes', () => {
+test('survey prices its block table from the measured nodes', () => {
   const state = freshState({
     nodes: new Map([
       [3, 4321],
@@ -1587,17 +1574,10 @@ test('survey prices its table and role split from the measured nodes', () => {
     ])
   })
   const text = renderSurvey({ session: sessionOf(surface), state })
-  // Items 3 and 5 are the measured ones: the block table and the role split must use the node price;
-  // before this, only the survey line was priced and survey reported estimates.
+  // Items 3 and 5 are the measured ones: the block table must use the node price; before this, only
+  // the survey line was priced and survey reported estimates.
   assert.match(text, /^#2 2-3 4\.3k/m)
   assert.match(text, /^#4 5 1\.2k/m)
-  assert.match(text, /tool=1\/4\.3k/)
-  const total = withPrices(surface, state.survey).reduce(
-    (sum, item) => sum + (Number.isFinite(item.tokens) ? item.tokens : itemTokens(item)),
-    0
-  )
-  const shown = total < 1000 ? String(Math.round(total)) : `${(total / 1000).toFixed(1)}k`
-  assert.match(text, new RegExp(`tok=${shown.replace('.', '\\.')}`))
 })
 
 test('resolveContextPath expands ~, keeps relative paths in the workspace, and scopes by session', () => {
@@ -1917,7 +1897,7 @@ test('a firing survey line carries the survey table after the trigger, and a sil
   const text = firing[0].data.content[0].text
   assert.equal(firing[0].data.source.kind, 'fhcxt-survey')
   assert.match(text, /^Call fhcxt apply at next step \| over budget\n/)
-  assert.match(text, /\nblocks=\d+ tok=/)
+  assert.doesNotMatch(text, /blocks=/)
   assert.match(text, /\nhint:folds=/)
 
   // Silence: no trigger and no status, so the step appends nothing and pays for no table.

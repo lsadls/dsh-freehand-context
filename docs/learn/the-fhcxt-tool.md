@@ -1,7 +1,8 @@
 # The `fhcxt` tool
 
-The same edits, available to the model inside the step: `action="survey"` prints the block table, its size summary,
-the size, the aim and the `hint:` fold spans — all of it also arrives with the survey line, so a firing
+The same edits, available to the model inside the step: `action="survey"` prints the block table — the
+size line (`request=`/`context=` with `aim=`), one line per block, and the `hint:` fold spans — all of
+it also arrives with the survey line, so a firing
 step needs no `survey` call of its own — and `action="apply"` commits `folds` in one write. The hint
 array is pasted as the argument and sent in the same step, with no draft and no second `survey`: the
 hint is the plan already, so a deliberation pass only lets the table go stale. A bad

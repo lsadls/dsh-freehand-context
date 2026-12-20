@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 - The `fhcxt` tool description's `survey` line now says what the table's size line carries: `request=` last request size (`context=` the estimate before any usage), `aim=` fold target size — the only model-visible explanation of those two fields. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
 - The plugin-written note wrapper is renamed `<fhcxt>…</fhcxt>` → `<summary>…</summary>` across the system-prompt section, `commitPlan`, the survey preview strip, docs and tests. `lib/plan.js`, `lib/survey.js`, `index.js`, `test/fhcxt.test.js`, `GLOSSARY.md`, `docs/reference/fhcxt-tool.md`, `docs/reference/renderSurvey.md`, `docs/reference/systemPromptSection.md`, `docs/learn/folding.md`, `docs/learn/the-fhcxt-tool.md`, `docs/quick-start/setup.md` updated.
 
+### Removed
+
+- The survey table no longer prints `blocks=`, `tok=`, the survey count (`surveys=`), the per-role token split or `fixed=system … + tools …`: a fold is chosen from the block lines and the `hint:` array, so those counts rode on every survey without changing a decision. The size line (`request=`/`context=` with `aim=`), the block lines and the `hint:` stay. `lib/survey.js`, `test/fhcxt.test.js`, `docs/reference/renderSurvey.md`, `docs/learn/the-survey-line.md`, `docs/learn/the-fhcxt-tool.md`, `docs/reference/contextBreakdown.md` updated.
+
 ### Fixed
 
 - Only a fold's summary text is committed wrapped in `<summary>…</summary>`: an in-place rewrite, an added item and a retirement's own line stay plain — wrapping every note was a bug. `lib/plan.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md`, `docs/learn/folding.md`, `GLOSSARY.md` updated.
