@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The `fhcxt` tool description's `survey` line now says what the table's size line carries: `request=` last request size (`context=` the estimate before any usage), `aim=` fold target size — the only model-visible explanation of those two fields. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md`, `docs/learn/the-fhcxt-tool.md` updated.
 - The plugin-written note wrapper is renamed `<fhcxt>…</fhcxt>` → `<summary>…</summary>` across the system-prompt section, `commitPlan`, the survey preview strip, docs and tests. `lib/plan.js`, `lib/survey.js`, `index.js`, `test/fhcxt.test.js`, `GLOSSARY.md`, `docs/reference/fhcxt-tool.md`, `docs/reference/renderSurvey.md`, `docs/reference/systemPromptSection.md`, `docs/learn/folding.md`, `docs/learn/the-fhcxt-tool.md`, `docs/quick-start/setup.md` updated.
 
 ### Fixed

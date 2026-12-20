@@ -6,6 +6,9 @@ line is the only thing pointing at it in a profile that ships no prompt, and sta
 action. The `apply` line says the `hint:folds` array is the argument and that it goes out in the
 same step with no draft and no second `survey`: the hint is already the plan, and a thinking pass
 between reading the table and sending the call only lets the table go stale.
+The `survey` line also names the two numbers on the table's size line: `request=` the last request
+size (`context=` the estimate before any usage) and `aim=` the size a fold should reach. It is the
+only model-visible place those fields are explained.
 
 | Parameter  | Type                                  | Effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

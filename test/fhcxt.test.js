@@ -924,6 +924,10 @@ test('the folds schema carries the one-apply batching rule, not the description 
   assert.match(tool.parameters.properties.folds.description, /verbatim.*no draft/)
   assert.match(tool.description, /block numbers, not seqs, and quoted digits are read as integers/)
   assert.match(tool.parameters.properties.folds.description, /non-empty conclusions-only summary/)
+  // The size line's two numbers are named nowhere else the model reads: the description says it.
+  assert.match(tool.description, /`request=` last request size/)
+  assert.match(tool.description, /`context=` estimate before any usage/)
+  assert.match(tool.description, /`aim=` fold target size/)
   const state = freshState({ tokens: 120000, view: surface })
   const options = { curateAtContext: 1000, curateSinceEdit: 0, curateRepeatSteps: 0, curateAimRatio: 0.125 }
   const line = surveyText({ state, options })

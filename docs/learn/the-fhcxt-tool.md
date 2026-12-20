@@ -28,6 +28,9 @@ A delivered table arms a gate: until an `apply` lands, every tool call but `fhcx
 refusal is a one-line hint naming the one call that would work (see
 [`toolGate`](../reference/toolGate.md)). The table is the one input a fold needs, so a step
 spent on anything else pays another cache break for a table that goes stale meanwhile.
+The description's `survey` line says what the size line's numbers are — `request=` the last request
+size (`context=` the estimate before any usage), `aim=` the size a fold should reach — because
+nowhere else the model reads explains them (see [`fhcxt-tool`](../reference/fhcxt-tool.md)).
 The step hook keeps the delivered line on the surface while the gate is armed and injects no fresh
 table, so a failed `apply` can still read its block numbers without the surface stacking two
 block-number tables; a new turn releases the obligation.
