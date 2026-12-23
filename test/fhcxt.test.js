@@ -34,8 +34,10 @@ import {
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
 import { buildItems } from '../lib/surface.js'
 import { createState } from '../lib/state.js'
-import { createCuration, estimate, record, scanUsage } from '../lib/curation.js'
+import { createCuration } from '../lib/curation.js'
+import { estimate, record, scanUsage } from '../lib/sizing.js'
 import { createMirror } from '../lib/mirror.js'
+import { createSurveyTable } from '../lib/table.js'
 import { createStepHook } from '../lib/step.js'
 import { DEFAULTS, resolveOptions } from '../lib/options.js'
 
@@ -297,7 +299,7 @@ test('a delegated plan that folds a user block is refused and the prompt states 
 
 test('the tool apply refuses a fold that covers a user block', async () => {
   const tool = createFhcxtTool({
-    stateFor: () => ({ status: '' }),
+    stateFor: () => ({ status: '', table: createSurveyTable() }),
     adopt: async () => ({ ok: true }),
     options: { maxItemChars: 0 }
   })
@@ -540,7 +542,7 @@ test('a survey line inside a fold range is legal', async () => {
   const exec = { agent: { session: sessionOf(withSurvey) } }
   const spanning = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
   assert.equal(spanning.ok, true)
-  assert.equal(state.foldedTable, true)
+  assert.notEqual(state.table.staleRefusal(), null)
 })
 
 test('every bad fold is named in one refusal, with the table size', async () => {
@@ -942,14 +944,14 @@ test('a stale refusal names how far each folded span moved the numbering', async
 
   const first = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: x']] }, exec)
   assert.equal(first.ok, true)
-  assert.equal(state.foldedTable, true)
+  assert.notEqual(state.table.staleRefusal(), null)
 
   const second = await tool.execute({ action: 'apply', folds: [[2, 4, 'next: y']] }, exec)
   assert.equal(second.ok, false)
   assert.match(second.rendered, /run fhcxt survey before retrying/)
 
   await tool.execute({ action: 'survey' }, exec)
-  assert.equal(state.foldedTable, false)
+  assert.equal(state.table.staleRefusal(), null)
 })
 
 test('a file edit clears the renumbering guard an apply left behind', async () => {
@@ -972,13 +974,13 @@ test('a file edit clears the renumbering guard an apply left behind', async () =
     write,
     estimate: () => ({ contextTokens: 100 })
   })
-  state.foldedTable = true
+  state.table.foldCommitted()
   const view = buildItems(session, 0)
   state.surface.view = view
   const items = foldsToItems(view, [{ start: 1, end: 2, from: 2, to: 3, fromBlock: 2, toBlock: 3, summary: 'x' }])
   const result = await adopt(session, state, JSON.stringify({ items }), 'file')
   assert.equal(result.ok, true)
-  assert.equal(state.foldedTable, false)
+  assert.equal(state.table.staleRefusal(), null)
 })
 
 test('a second apply without a survey in between is refused instead of folding the renumbered table', async () => {
@@ -1911,14 +1913,14 @@ test('a delivered survey table arms the gate: only fhcxt runs until the fold lan
   // `fhcxt` itself is never refused: a stale `apply` answers with `run fhcxt survey before retrying`,
   // so blocking that survey would leave the model no legal call.
   const state = freshState({ tokens: 5000 })
-  const gate = state.gate
-  assert.equal(gate.refusal('read_file'), null)
-  gate.arm()
-  assert.equal(gate.refusal('fhcxt'), null)
-  const denied = gate.refusal('read_file')
+  const gate = state.table
+  assert.equal(gate.toolRefusal('read_file'), null)
+  gate.delivered(true)
+  assert.equal(gate.toolRefusal('fhcxt'), null)
+  const denied = gate.toolRefusal('read_file')
   assert.equal(denied, 'only fhcxt may run: call fhcxt apply with the hint:folds entries')
-  gate.release()
-  assert.equal(gate.refusal('read_file'), null)
+  gate.turnStarted()
+  assert.equal(gate.toolRefusal('read_file'), null)
 })
 
 test('a delivered survey table stays on the surface until its apply lands', async () => {
@@ -1952,7 +1954,7 @@ test('a delivered survey table stays on the surface until its apply lands', asyn
   const isRetirement = entry => entry.data?.source?.kind === 'freehand-collapse'
 
   await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
-  assert.equal(state.gate.armed, true)
+  assert.equal(state.table.owed(), true)
   const surveyTables = () =>
     appended.filter(entry => String(entry.data?.content?.[0]?.text ?? '').startsWith('Call fhcxt apply')).length
   assert.equal(surveyTables(), 1)
@@ -1960,7 +1962,7 @@ test('a delivered survey table stays on the surface until its apply lands', asyn
   assert.equal(appended.some(isRetirement), false)
   assert.equal(surveyTables(), 1)
 
-  state.gate.release()
+  state.table.turnStarted()
   await hook({ agent: { session }, turn: 1, step: 4 }, async () => ({ kind: 'ok', messages: [] }))
   assert.equal(appended.some(isRetirement), true)
   assert.equal(surveyTables(), 2)
@@ -2019,7 +2021,7 @@ test('a stale apply tells the model to survey and that survey is still callable'
   const retried = await tool.execute({ action: 'apply', folds: [[3, 3, 'again']] }, exec)
   assert.equal(retried.ok, false)
   assert.match(retried.rendered, /run fhcxt survey before retrying/)
-  assert.equal(state.gate.refusal('fhcxt'), null)
+  assert.equal(state.table.toolRefusal('fhcxt'), null)
 })
 
 test('a freshly injected survey table clears the renumbering guard, so the first apply is not refused', async () => {
@@ -2033,7 +2035,7 @@ test('a freshly injected survey table clears the renumbering guard, so the first
     { seq: 4, role: 'user', text: 'later' }
   ]
   const state = freshState({ tokens: 5000 })
-  state.foldedTable = true
+  state.table.foldCommitted()
   const session = mutableSession(items)
   state.surface.view = buildItems(session, 0)
   const hook = createStepHook({
@@ -2047,7 +2049,7 @@ test('a freshly injected survey table clears the renumbering guard, so the first
     registerFhcxt: () => {}
   })
   await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({ kind: 'ok', messages: [] }))
-  assert.equal(state.foldedTable, false)
+  assert.equal(state.table.staleRefusal(), null)
 })
 
 test('survey arms the gate and a committed apply releases it', async () => {
@@ -2061,10 +2063,10 @@ test('survey arms the gate and a committed apply releases it', async () => {
   const exec = { agent: { session } }
   const surveyed = await tool.execute({ action: 'survey' }, exec)
   assert.match(surveyed.rendered, /\nhint:folds=/)
-  assert.equal(state.gate.armed, true)
+  assert.equal(state.table.owed(), true)
   const applied = await tool.execute({ action: 'apply', folds: [[2, 2, 'note']] }, exec)
   assert.equal(applied.ok, true)
-  assert.equal(state.gate.armed, false)
+  assert.equal(state.table.owed(), false)
 })
 
 test('the pre-step hook retires the survey lines already on the surface before injecting', async () => {
@@ -2104,7 +2106,7 @@ test('the pre-step hook retires the survey lines already on the surface before i
   )
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
   assert.ok(texts.some(text => text.startsWith('Call fhcxt apply at next step') && text.includes('hint:folds=')))
-  assert.equal(state.gate.armed, true)
+  assert.equal(state.table.owed(), true)
 })
 
 test('the old reminder config key still selects the survey line and never stays on the options', () => {

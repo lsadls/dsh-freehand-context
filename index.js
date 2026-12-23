@@ -35,7 +35,8 @@
  * @module dsh-freehand-context
  */
 
-import { createCuration, estimate } from './lib/curation.js'
+import { createCuration } from './lib/curation.js'
+import { estimate } from './lib/sizing.js'
 import { createDelegate } from './lib/delegate.js'
 import { createMirror } from './lib/mirror.js'
 import { CURATE_PURPOSE, resolveOptions } from './lib/options.js'
@@ -205,7 +206,7 @@ export function apply(ctx, config = {}) {
   ctx.on('tools/pre-execute', async (exec, next) => {
     const agent = exec?.agent
     if (!agent) return next()
-    const refusal = stateFor(agent).gate.refusal(exec.name)
+    const refusal = stateFor(agent).table.toolRefusal(exec.name)
     if (refusal === null) return next()
     return { kind: 'deny', reason: refusal }
   })
@@ -218,17 +219,8 @@ export function apply(ctx, config = {}) {
 // The public contract `docs/reference/` documents. Each name is defined in the module that owns the
 // behaviour; this file only assembles the plugin, so a re-export here is a pointer, not a second copy.
 export { blockIsEmpty, blockRanges, tailHint } from './lib/blocks.js'
-export {
-  approxTokens,
-  contextBreakdown,
-  instructionAuthority,
-  isSurveyItem,
-  itemTokens,
-  pricedToken,
-  resolveContextPath,
-  surfaceTokens,
-  withPrices
-} from './lib/surface.js'
+export { contextBreakdown, instructionAuthority, isSurveyItem, resolveContextPath } from './lib/surface.js'
+export { approxTokens, itemTokens, pricedToken, surfaceTokens, withPrices } from './lib/sizing.js'
 export { createFhcxtTool } from './lib/tool.js'
 export { curationPrompt, foldsToItems, parseCurationPlan, summaryTiersText } from './lib/prompt.js'
 export { planEdits } from './lib/plan.js'
