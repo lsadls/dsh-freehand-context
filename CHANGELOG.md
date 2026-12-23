@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The delivered survey table's lifecycle has one owner, `lib/table.js`: `state.table` (`delivered`, `foldCommitted`, `surfaceReplaced`, `turnStarted`, `owed`, `staleRefusal`, `toolRefusal`) replaces the `state.gate` facet, the `state.foldedTable` flag and the three guard functions in `lib/blocks.js`, and `deliverSurvey` is the one delivery the pre-step hook and the `survey` action both take (the gate no longer depends on matching the rendered `hint:` text). Sizing moved to `lib/sizing.js` (`estimate`/`measure`/`record`/`scanUsage`, `pendingTokens`, `anchoredSize`; the estimators keep their public names); `lib/foldIntake.js` holds the single fold judgement both `apply` and the delegated plan run, each with its unchanged refusal wording; `lib/mirror.js` returns the text it wrote and leaves the state migration to `state.surface.recordWrite`. No model-visible text changes. `lib/table.js`, `lib/sizing.js`, `lib/foldIntake.js`, `lib/blocks.js`, `lib/curation.js`, `lib/mirror.js`, `lib/prompt.js`, `lib/state.js`, `lib/step.js`, `lib/surface.js`, `lib/survey.js`, `lib/surveyText.js`, `lib/tool.js`, `index.js`, `test/fhcxt.test.js`, `AGENTS.md`, `docs/reference/toolGate.md`, `docs/reference/parseCurationPlan.md`, `docs/learn/blocks.md`, `docs/learn/delegated-curation.md` updated.
+
 - The `fhcxt` tool schema keeps only its top-level description: parameter-level descriptions are removed, with the one-call batching rule and `maxChars: 0` behavior folded into the tool description. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md` updated.
 
 ## [2.3.0] — 2026-12-20

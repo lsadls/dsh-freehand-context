@@ -23,8 +23,9 @@ parser and the tool's `apply` each render their own refusal wording from that ve
 protected kind is added in one module and cannot differ by entry point. `tailHint` splits its runs on
 that same per-block judgement, so a span the hint prints is one `apply` accepts: a block that is
 illegal on its own — an assistant message whose tool call has no result in the surface yet, the step
-in flight — breaks a run like a user message does. The renumbering guard a committed fold leaves
-behind lives here too (`recordFoldedTable`, `clearFoldedTable`, `foldedTableRefusal`): a boolean, set by
-a committed fold, cleared by any table read — a fold replaces a run of blocks with one note, so the
-numbers a second call carries point at blocks that moved up, and
-any committed edit clears the guard because the table it described is gone.
+in flight — breaks a run like a user message does. The entry points do not re-derive that judgement: `lib/foldIntake.js` normalizes an endpoint, runs
+`foldRangeProblem` and refuses an empty summary or an overlap, once for both the `apply` action and the
+delegated plan — each in its own wording. The renumbering guard a committed fold leaves behind lives in
+`lib/table.js` (`state.table`): a committed fold replaces a run of blocks with one note, so the numbers
+a second call carries point at blocks that moved up; any table delivery or committed edit clears it
+because the table it described is gone.

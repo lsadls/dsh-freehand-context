@@ -1,8 +1,13 @@
 # toolGate
 
-`state.gate` — the obligation a delivered survey table creates. `arm()` marks that the model holds a
-table it has not folded; `release()` drops it; `refusal(name)` returns the reason to refuse one call,
-or `null` when the call may run.
+`state.table` (`lib/table.js`) — the delivered survey table's lifecycle: the obligation a table
+creates and the renumbering guard a committed fold leaves. `delivered(hasFoldSpan)` records a table
+handed to the model (clears the guard, arms the gate when the table names a fold span);
+`foldCommitted()` records a committed fold (sets the guard, releases the gate); `surfaceReplaced()`
+clears the guard for a committed file edit or delegated fold; `turnStarted()` releases the gate;
+`owed()` says whether the model owes an `apply`; `staleRefusal()` returns `run fhcxt survey before
+retrying` while a committed fold's numbers are stale; `toolRefusal(name)` returns the reason to refuse
+one call, or `null` when the call may run.
 
 While it is armed, every tool but `fhcxt` is refused; all three `fhcxt` actions pass. The table is
 the one input a fold needs, so a step spent on another tool pays another cache break for a table
@@ -27,8 +32,10 @@ Retiring one while it is armed would leave the model owing an `apply` with no bl
 surface, which is what made a rejected `apply` cost a second `survey` call; injecting a fresh table
 while it is armed would stack two block-number tables. Both resume once the gate opens.
 
-The rule lives here, in `lib/state.js`; the plugin hands the verdict to the host in the
-`tools/pre-execute` waterfall (`index.js`), which is where a `deny` stops the call before dispatch.
+The rule lives here, in `lib/table.js`, and `deliverSurvey` is the one delivery both the pre-step
+hook and the `survey` action take, so the `hint:` line the model reads and the gate's arming cannot
+disagree; the plugin hands the verdict to the host in the `tools/pre-execute` waterfall (`index.js`),
+which is where a `deny` stops the call before dispatch.
 
 ---
 
