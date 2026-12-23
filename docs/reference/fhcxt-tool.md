@@ -6,7 +6,8 @@ line is the only thing pointing at it in a profile that ships no prompt, and sta
 action. The `apply` line says the `hint:folds` array is the argument and that it goes out in the
 same step with no draft and no second `survey`: the hint is already the plan, and a thinking pass
 between reading the table and sending the call only lets the table go stale.
-The `survey` line also names the two numbers on the table's size line: `request=` the last request
+Only the tool itself carries a `description` in the schema; parameter entries carry types (and
+`action`'s enum) without repeating those rules. The `survey` line also names the two numbers on the table's size line: `request=` the last request
 size (`context=` the estimate before any usage) and `aim=` the size a fold should reach. It is the
 only model-visible place those fields are explained.
 
@@ -17,7 +18,7 @@ only model-visible place those fields are explained.
 | `range`    | array of `[fromSeq, toSeq]`           | `recall`: inclusive seq ranges, always a list of pairs; the seqs are the folded originals' own seqs, not the replacement note's seq. Items come back in the given order and a seq already returned is not repeated; each item is headed `## seq N [role] (fold F)`. Seqs in a range that are in no fold or carry no model message are skipped and named on a final `skipped:` line grouped by reason with consecutive runs compressed (`skipped: not in any fold: 1-4, 7`); nothing recalled is a refusal that repeats this hint. `range` is required.                                                             |
 | `maxChars` | integer                               | `recall`: output cap in characters; `0` is uncapped and overrides `recallMaxChars`. Output past the cap is cut with an explicit truncation marker.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-`apply` takes the whole curation in one call — the `folds` schema states this, so the survey line does
+`apply` takes the whole curation in one call — the tool description states this, so the survey line does
 not repeat it. The fold ranges come from the `hint:folds=` line `survey` prints: `tailHint` already
 splits at every user message and trims empty blocks, so each entry it prints is a legal run. The rest
 is unchanged: the runs are validated against one table and committed together. A bad entry does not
@@ -32,7 +33,7 @@ the reply still said `applied:`. That second call is refused until a `survey` (o
 the table) has been read; the refusal is only `run fhcxt survey before retrying` — the model re-reads
 the table instead of being told how the old numbers shifted.
 
-The tool's schema names the argument boundary: `from`/`to` are block numbers from the table, not
+The tool's description names the argument boundary: `from`/`to` are block numbers from the table, not
 seqs, and a pasted JSON array that quotes them (`"5"`) is normalized to the same block rather than
 skipped. Every `""` in the hint is a placeholder for a non-empty, conclusions-only summary; leaving
 one blank still skips that fold, and a summary that narrates the fold instead of stating its result

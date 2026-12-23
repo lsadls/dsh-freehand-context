@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `fhcxt` tool schema keeps only its top-level description: parameter-level descriptions are removed, with the one-call batching rule and `maxChars: 0` behavior folded into the tool description. `lib/tool.js`, `test/fhcxt.test.js`, `docs/reference/fhcxt-tool.md` updated.
+
 ## [2.3.0] — 2026-12-20
 
 ### Changed

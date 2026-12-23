@@ -896,22 +896,22 @@ test('survey marks real user messages, plugin notes, survey and empty blocks in 
   assert.doesNotMatch(text, /, drop\)/)
 })
 
-test('the folds schema carries the one-apply batching rule, not the description or the survey line', async () => {
-  // The survey line is short and the tool's own schema carries the arguments. Batching lives in the
-  // folds parameter description, where a caller already reads the shape, not in the per-step survey line.
+test('the tool description carries argument rules and parameter schemas omit descriptions', async () => {
   const tool = createFhcxtTool({ stateFor: () => freshState(), adopt: async () => ({ ok: true }), options: {} })
-  assert.doesNotMatch(tool.description, /send every fold in one apply call/i)
-  assert.match(tool.parameters.properties.folds.description, /one call for all/)
+  for (const parameter of Object.values(tool.parameters.properties)) {
+    assert.equal('description' in parameter, false)
+  }
+  assert.match(tool.description, /one call for all/)
+  assert.match(tool.description, /maxChars is the char cap, 0 = uncapped/)
   // The survey prints the folds array itself, so the description points at it instead of asking for a
   // boundary derived from the table: deriving one was the step the model re-checked before applying.
-  assert.match(tool.parameters.properties.folds.description, /the hint array/)
   assert.match(tool.description, /hint:folds=/)
   assert.match(tool.description, /every `""` is your summary/)
   // No deliberation pass before the call: the hint array is the argument, sent as it stands.
   assert.match(tool.description, /no draft, no second survey, send it in the same step/)
-  assert.match(tool.parameters.properties.folds.description, /verbatim.*no draft/)
+  assert.match(tool.description, /verbatim.*no draft/)
   assert.match(tool.description, /block numbers, not seqs, and quoted digits are read as integers/)
-  assert.match(tool.parameters.properties.folds.description, /non-empty conclusions-only summary/)
+  assert.match(tool.description, /non-empty conclusions-only summary/)
   // The size line's two numbers are named nowhere else the model reads: the description says it.
   assert.match(tool.description, /`request=` last request size/)
   assert.match(tool.description, /`context=` estimate before any usage/)
