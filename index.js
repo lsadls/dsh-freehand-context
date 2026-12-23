@@ -200,9 +200,9 @@ export function apply(ctx, config = {}) {
 
   // The gate a delivered survey table arms: while it is armed, every call but `fhcxt` is refused, so a
   // step spent on another tool cannot cost another cache break for a table that goes
-  // stale meanwhile. The rule and its refusal text live in `state.gate`; this listener only hands the
-  // verdict to the host's tool pipeline. A composition without the tools service never reaches it,
-  // and a call without an agent has no state to consult.
+  // stale meanwhile. The rule and its refusal text live in `state.table` (`lib/table.js`); this
+  // listener only hands the verdict to the host's tool pipeline. A composition without the tools
+  // service never reaches it, and a call without an agent has no state to consult.
   ctx.on('tools/pre-execute', async (exec, next) => {
     const agent = exec?.agent
     if (!agent) return next()
