@@ -19,20 +19,39 @@ holds the `fhcxt` tool, `lib/step.js` the pre-step hook, `lib/table.js` the deli
 lifecycle, `lib/state.js` holds the three state clusters, and `index.js` only assembles them and
 re-exports the public names.
 
-## `/fhcxt`: on-demand full-context fold
+## `/fhcxt-aux`: on-demand fold by the auxiliary model
 
-The `/fhcxt` slash command (config `curateCommand`, default `'fhcxt'`, `''` disables it) runs a fold on
-demand without opening a main-model turn: the host command registry calls its handler directly and
-shows the result text to the user, so coming back after the main model's prompt cache expired costs
+The `/fhcxt-aux` slash command (config `curateCommand`, default `'fhcxt-aux'`, `''` disables it) runs a
+fold on demand without opening a main-model turn: the host command registry calls its handler directly
+and shows the result text to the user, so coming back after the main model's prompt cache expired costs
 zero main-model input for the compression itself. The next user message then sends only the compressed
 surface.
 
-Unlike the automatic step delegation, `/fhcxt` needs neither `curateDelegation: true` nor a firing
-threshold: it only requires `curateDelegationProvider` and `curateDelegationModel` (plus the `llm`
-service). It builds the surface with `buildItems(session, 0)` — full item text plus tool-call arguments,
-ignoring `maxItemChars` — and sends `curationPrompt(view, options, { fullText: true, targetTokens })` to
-that auxiliary model. The reply is parsed by `parseCurationPlan` and committed through the same
-`adopt()` seam; on success `state.table.delivered(false)` clears any pending survey gate and renumbering
-guard. Handler errors return `{ kind: 'error', text }`, concurrent invocations on one session are
-refused, and `invocation.signal` cancels the auxiliary stream. `lib/command.js` owns the handler;
-`curateFull` in `lib/delegate.js` owns the call and commit.
+It runs the ordinary fhcxt loop on an auxiliary model instead of a bespoke JSON-plan protocol:
+
+1. The plugin executes `fhcxt survey` itself through the real tool (`deliverSurvey`), and builds the
+   full untruncated context by block (`buildItems(session, 0)` including tool-call arguments, ignoring
+   `maxItemChars`). If `tailHint` names no foldable span it stops before calling any model.
+2. It calls the chosen model with `system` + `tools: [fhcxt schema]` and a user message carrying the
+   survey table plus that full context, asking it to compress with one `fhcxt` `apply` tool call aimed
+   near `commandTargetTokens` tokens.
+3. It loops (at most 6 rounds): prose-only replies get nudged back to tool calls; `survey`, `recall` and
+   refused `apply` results go back as `role: 'tool'` messages (`toolCallId` preserved); the loop stops
+   on the first `apply` with `ok: true`. Because `apply` commits with `origin: 'tool'`, `APPLY_VOICE`
+   skips and names bad entries while committing legal ones, and the next pre-step emits no fresh status
+   or survey table for it.
+
+Model choice: `/fhcxt-aux` with empty input resolves the host's shared `auxiliary-model` setting
+(`ctx.auxiliaryModel.config.model.get()` — a fixed `{ provider, model }` is used directly; `'automatic'`
+takes `candidates[0]`). With no usable shared setting it falls back to `curateDelegationProvider` and
+`curateDelegationModel`. `/fhcxt-aux <provider>/<model>` uses that exact route (split on the first `/`,
+so `magpie/group/hy4f` is provider `magpie` and model `group/hy4f`); anything else non-empty without a
+valid split is refused. When `llm.prepareCall` exists the route is bound once and each round dispatches
+through the returned call's `stream()`; otherwise requests go straight to `llm.stream`. The stream
+collector treats a terminal `finish` of `error`/`aborted` as a failure, not an empty reply.
+
+Both the successful exit and every failure exit after `survey` clear `state.table` (`delivered(false)`)
+and fresh status (`status.set(null, false)`) so the main model is never gated behind a table only the
+auxiliary model saw. The handler also refuses while `agent.status === 'running'`, serializes concurrent
+invocations per session, and forwards `invocation.signal` for cancellation. `lib/command.js` owns the
+handler; `curateFull` in `lib/delegate.js` owns the loop.

@@ -118,7 +118,13 @@ export function apply(ctx, config = {}) {
   // commit path, the delegated fold and the mirror share one implementation and no host service.
   const { write } = createMirror({ debug })
   const { adopt } = createCuration({ options, debug, write, estimate })
-  const { curate, curateFull } = createDelegate({ options, debug, llmOf: () => serviceOf('llm'), adopt })
+  const { curate, curateFull } = createDelegate({
+    options,
+    debug,
+    llmOf: () => serviceOf('llm'),
+    auxiliaryOf: () => serviceOf('auxiliaryModel'),
+    adopt
+  })
 
   // The auxiliary call carries this header so a gateway can route it away from the conversation's own
   // model. Writing it here, per request and after `next()`, keeps the conversation's requests unmarked
