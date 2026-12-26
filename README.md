@@ -62,6 +62,8 @@ bundle 的 `cordis.patch.yml` 会把插件条目插入 profile 根部，安装�
 | `curateDelegationTimeoutMs` | `150000`                    | 辅助请求的墙钟预算，超时则不改动 survey 消息                                 |
 | `curateDelegationHeader`    | `x-claude-code-agent-id`    | 辅助请求附带的请求头；留空则不附带                                           |
 | `curateDelegationAgentId`   | `freehand-curate`           | 该请求头的值                                                                 |
+| `curateCommand`             | `'fhcxt'`                   | 手动压缩斜杠命令名（全量上下文交给辅助模型，不走主模型回合）；`''` 关闭      |
+| `commandTargetTokens`       | `4000`                      | `/fhcxt` 折叠希望留下的目标上下文 token 数（提示目标，非硬上限）             |
 
 ## 特点
 

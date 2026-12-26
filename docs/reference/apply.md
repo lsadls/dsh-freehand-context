@@ -1,7 +1,8 @@
 # apply
 
-`apply(ctx, config) → void`. The Host entry: mounts the mirror, the survey line, the `fhcxt` tool, and
-the optional delegation.
+`apply(ctx, config) → void`. The Host entry: mounts the mirror, the survey line, the `fhcxt` tool, the
+`/fhcxt` slash command (unless `curateCommand` is `''` and provided the `commands` service is present),
+and the optional delegation.
 
 ---
 

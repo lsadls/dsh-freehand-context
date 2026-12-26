@@ -36,6 +36,7 @@
  */
 
 import { createCuration } from './lib/curation.js'
+import { createCurateCommand } from './lib/command.js'
 import { estimate } from './lib/sizing.js'
 import { createDelegate } from './lib/delegate.js'
 import { createMirror } from './lib/mirror.js'
@@ -117,7 +118,7 @@ export function apply(ctx, config = {}) {
   // commit path, the delegated fold and the mirror share one implementation and no host service.
   const { write } = createMirror({ debug })
   const { adopt } = createCuration({ options, debug, write, estimate })
-  const { curate } = createDelegate({ options, debug, llmOf: () => serviceOf('llm'), adopt })
+  const { curate, curateFull } = createDelegate({ options, debug, llmOf: () => serviceOf('llm'), adopt })
 
   // The auxiliary call carries this header so a gateway can route it away from the conversation's own
   // model. Writing it here, per request and after `next()`, keeps the conversation's requests unmarked
@@ -178,6 +179,23 @@ export function apply(ctx, config = {}) {
   }
   registerFhcxt()
   ctx.on('agent/created', registerFhcxt)
+
+  // `/fhcxt` is a human command, not a prompt instruction: the host runs its handler directly and
+  // returns the result to the UI without opening a main-model turn.
+  let commandRegistered = false
+  const registerCommand = () => {
+    if (commandRegistered || options.curateCommand === '') return
+    const commands = serviceOf('commands')
+    if (commands === null || typeof commands.register !== 'function') return
+    try {
+      commands.register(createCurateCommand({ options, stateFor, curateFull }))
+      commandRegistered = true
+    } catch (error) {
+      warn(`fhcxt command not registered: ${error.message}`)
+    }
+  }
+  registerCommand()
+  ctx.on('agent/created', registerCommand)
 
   // The rule that tells the model what the plugin's notes and `apply` mean is a prompt section, not
   // a tool definition: the tool schema describes the call, while this states the model's standing
