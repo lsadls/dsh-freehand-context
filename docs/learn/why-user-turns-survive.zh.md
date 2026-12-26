@@ -7,7 +7,7 @@
  0  system+tools+自动注入内容  ~9,000 tok                              0  system+tools+自动注入内容  ~9,000 tok
  1  user      "Add retry to the upload client"   8 tok                 1  user      "Add retry to the upload client"   8 tok
  2  assistant tool call: read lib/upload.js     5 tok                  2  summary   summary: retry in lib/upload.js:14-40, 3 attempts on 5xx;
- 3  tool      result: 120 lines  ~1,200 tok                                         `node --test test/upload.test.js` passed   27 tok
+ 3  tool      result: 120 lines  ~1,200 tok                                         `bun test test/upload.test.js` passed   27 tok
  4  assistant "I'll add backoff..." + edit lib/upload.js  11 tok
  5  tool      result: ok   1 tok
  6  assistant "Done: 3 attempts on 5xx."   7 tok
