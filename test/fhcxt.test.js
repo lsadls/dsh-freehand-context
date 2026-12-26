@@ -81,6 +81,7 @@ const messageOf = item => {
   const message = { role: item.role, content }
   if (item.role === 'tool') message.source = { callId: item.callId }
   if (item.sourceKind !== undefined) message.source = { ...(message.source ?? {}), kind: item.sourceKind }
+  if (item.baseline !== undefined) message.source = { ...(message.source ?? {}), baseline: item.baseline }
   if (item.skillName !== undefined) message.source = { ...(message.source ?? {}), name: item.skillName }
   return message
 }
@@ -1598,10 +1599,10 @@ test('resolveContextPath expands ~, keeps relative paths in the workspace, and s
 // A workspace-instructions snapshot: the host re-sends the whole document, so a later one supersedes
 // every earlier copy. `sourceKind` is the host's stamp, not a text pattern.
 const instructionsView = [
-  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions' },
+  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions', baseline: true },
   { seq: 2, role: 'user', text: 'do it', sourceKind: 'user' },
   { seq: 3, role: 'assistant', text: 'ok' },
-  { seq: 4, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions' },
+  { seq: 4, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions', baseline: true },
   { seq: 5, role: 'assistant', text: 'after' }
 ]
 const instructionsKnown = new Set([1, 2, 3, 4, 5])
@@ -1633,7 +1634,7 @@ test('a per-file instruction update never displaces or retires the full baseline
   const baselineText = intro =>
     `<system-reminder>\n${intro} The following workspace instructions may be relevant to your work.\n</system-reminder>`
   const view = [
-    { seq: 1, role: 'user', text: baselineText(''), sourceKind: 'agent-instructions' },
+    { seq: 1, role: 'user', text: baselineText(''), sourceKind: 'agent-instructions', baseline: true },
     { seq: 2, role: 'user', text: updateText, sourceKind: 'agent-instructions' },
     { seq: 3, role: 'assistant', text: 'work' },
     {
@@ -1642,7 +1643,8 @@ test('a per-file instruction update never displaces or retires the full baseline
       text: baselineText(
         'This complete workspace instruction baseline replaces all earlier workspace instruction baselines.'
       ),
-      sourceKind: 'agent-instructions'
+      sourceKind: 'agent-instructions',
+      baseline: true
     },
     { seq: 5, role: 'assistant', text: 'tail' }
   ]
@@ -1765,7 +1767,7 @@ test('a retired instruction snapshot is committed as the plugin`s own collapse',
 const skillText = name =>
   `<skill_content name="${name}">\n<skill_instructions>\n# Domain modeling\n\nResolve the domain vocabulary before touching code.\n\nMore detail.\n</skill_instructions>\n</skill_content>`
 const snapshotView = [
-  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions' },
+  { seq: 1, role: 'user', text: 'AGENTS v1', sourceKind: 'agent-instructions', baseline: true },
   {
     seq: 2,
     role: 'user',
@@ -1782,7 +1784,7 @@ const snapshotView = [
   },
   { seq: 4, role: 'user', text: 'runtime 1', sourceKind: 'runtime-context' },
   { seq: 5, role: 'user', text: 'runtime 2', sourceKind: 'runtime-context' },
-  { seq: 6, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions' },
+  { seq: 6, role: 'user', text: 'AGENTS v2', sourceKind: 'agent-instructions', baseline: true },
   { seq: 7, role: 'assistant', text: 'after' }
 ]
 const snapshotKnown = new Set([1, 2, 3, 4, 5, 6, 7])
@@ -2163,6 +2165,57 @@ test('the pre-step hook retires the survey lines already on the surface before i
   // The fresh table is injected in the same step, and the gate is armed because it has a fold span.
   assert.ok(texts.some(text => text.startsWith('Call fhcxt apply at next step') && text.includes('hint:folds=')))
   assert.equal(state.table.owed(), true)
+})
+
+test('the pre-step retires superseded instructions when a fresh baseline arrives after apply', async () => {
+  const items = [
+    { seq: 1, role: 'user', text: 'BASELINE V1', sourceKind: 'agent-instructions', baseline: true },
+    {
+      seq: 2,
+      role: 'user',
+      text: '<system-reminder>\nUpdated instructions from: AGENTS.local.md\n</system-reminder>',
+      sourceKind: 'agent-instructions'
+    },
+    { seq: 3, role: 'user', text: 'keep me', sourceKind: 'user' }
+  ]
+  const session = mutableSession(items)
+  const state = freshState()
+  state.surface.view = buildItems(session, 0)
+  let writtenItems = null
+  const hook = createStepHook({
+    options: { ...DEFAULTS, survey: false },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: (s, nextItems) => {
+      writtenItems = nextItems
+      s.surface.view = nextItems
+    },
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({
+    kind: 'enter',
+    messages: [
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'BASELINE V2' }],
+        source: { kind: 'agent-instructions', form: 'instructions', baseline: true }
+      }
+    ]
+  }))
+  const remainingText = buildItems(session, 0)
+    .map(item => item.text)
+    .join('\n')
+  assert.equal(remainingText.includes('Updated instructions'), false)
+  assert.equal(remainingText.includes('BASELINE V1'), false)
+  assert.equal(remainingText.includes('keep me'), true)
+  assert.ok(writtenItems !== null)
+  assert.equal(
+    writtenItems.some(item => item.text.includes('Updated instructions')),
+    false
+  )
 })
 
 test('the old reminder config key still selects the survey line and never stays on the options', () => {

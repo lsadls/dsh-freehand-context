@@ -20,20 +20,28 @@ name and the first sentence of its description, because a consumed skill's text 
 which skill was loaded and what it was for is worth a line. Nothing is retired before the newest copy of that kind has
 been read, because until then the old copy is what the model is working under.
 
-For `agent-instructions`, only a full baseline is the copy in force: per-file reconciliation notices
-(`Updated instructions from:`, `Additional instructions from:`, `Instructions removed:`) amend one
-file rather than replacing the baseline, so they never displace or retire the baseline. Once a newer
-full baseline has been read, every earlier baseline and earlier per-file notice retires together; a
-notice after the newest baseline stays ordinary foldable context.
+For `agent-instructions`, only a full baseline — stamped `source.baseline: true` by the host — is the
+copy in force: per-file reconciliation notices (`Updated instructions from:`, `Additional instructions
+from:`, `Instructions removed:`) carry `changes` without `baseline`, amend one file rather than replacing
+the baseline, and never displace or retire the baseline. Once a newer full baseline is present in the
+model's last mirror view, every earlier baseline and earlier per-file notice retires through `planEdits`.
+Because `apply` replacing the last `baseline: true` node causes the host's `dsh-agent-instructions` hook
+to splice a fresh full baseline into `decision.messages` inside `agent/pre-step` (after `next()`), the
+pre-step hook also retires all instruction items on the current surface that precede that incoming
+baseline right after `await next()` — cleaning old `Updated instructions` notices in the very request
+that delivers the fresh baseline, without waiting for another `apply` (and skipping while the table gate
+is owed).
 
 A summary is already the compressed form of what it replaced, so nothing folds one on its own: the
 hint and the delegated listing trim a folded block from every range endpoint, and a summary of a
 summary carries less while costing another answer. A note is a user-role item whose `sourceKind` is not
 `user` — the stamp is the signal, since a surface item never carries the mirror's `replaces` field — and
 `commitPlan` wraps a fold's summary text in `<summary>…</summary>` so the transcript still shows which user-role lines
-are the plugin's own. When a `tokenMeter` with `estimateMessage` is supplied, `commitPlan` also appends a
-log-only `compaction/prune` shadow-price event synchronously before each surface `replace` (both ranges
-and in-place edits). Token-meter's `contextPressure` and `contextBreakdown` projections fold an
+are the plugin's own. When a `tokenMeter` with `estimateMessage` is supplied, `commitPlan` also commits a
+log-only `compaction/prune` shadow-price event together with each surface `replace` (both ranges and
+in-place edits) in one atomic `session.append` batch, pricing only an exact current surface span (never
+the mirror's fallback list) so a refused replacement never leaves an orphan shadow-price event behind.
+Token-meter's `contextPressure` and `contextBreakdown` projections fold an
 unclaimed replacement at zero delta; the adjacent claim makes the UI's context meter and system/tools/
 message breakdown shrink immediately, without waiting for another model request's `usage` report.
 A note leaves the request only when a later fold's

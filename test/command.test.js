@@ -54,7 +54,25 @@ const mutableSession = source => {
   const bySeq = new Map(events.map(event => [event.seq, event]))
   const nodes = source.map(item => String(item.seq))
   let next = 100
-  return {
+  const commitOne = (t, d, o) => {
+    if (o?.surfaceOp?.op === 'replace') {
+      const from = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.startSeq))
+      const to = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.endSeq))
+      if (session.failNextReplace || from < 0 || to < from) throw new Error('surface replacement refused')
+    }
+    const event = { seq: next, type: t, data: d, ...o }
+    events.push(event)
+    bySeq.set(next, event)
+    if (o?.surfaceOp === 'append') nodes.push(String(next))
+    else if (o?.surfaceOp?.op === 'replace') {
+      const from = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.startSeq))
+      const to = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.endSeq))
+      nodes.splice(from, to - from + 1, String(next))
+    }
+    next += 1
+    return event
+  }
+  const session = {
     id: 'sess-1',
     get seq() {
       return next
@@ -63,20 +81,24 @@ const mutableSession = source => {
     eventAt: seq => bySeq.get(Number(seq)),
     readEvents: async () => events,
     deriveEventMessage: event => event.data?.message ?? (event.data?.role ? event.data : undefined),
+    failNextReplace: false,
     append(type, data, options = {}) {
-      const event = { seq: next, type, data, ...options }
-      events.push(event)
-      bySeq.set(next, event)
-      if (options?.surfaceOp === 'append') nodes.push(String(next))
-      else if (options?.surfaceOp?.op === 'replace') {
-        const from = nodes.findIndex(node => Number(node) === Number(options.surfaceOp.startSeq))
-        const to = nodes.findIndex(node => Number(node) === Number(options.surfaceOp.endSeq))
-        if (from >= 0 && to >= from) nodes.splice(from, to - from + 1, String(next))
+      if (Array.isArray(type)) {
+        // Mirror host session.append(inputs): validate the whole batch before
+        // mutating the log, so a refused replace never leaves an orphan prune.
+        const members = type.map(([t, d, o]) => ({ t, d, o: o ?? {} }))
+        for (const { o } of members) {
+          if (o.surfaceOp?.op !== 'replace') continue
+          const from = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.startSeq))
+          const to = nodes.findIndex(node => Number(node) === Number(o.surfaceOp.endSeq))
+          if (session.failNextReplace || from < 0 || to < from) throw new Error('surface replacement refused')
+        }
+        return members.map(({ t, d, o }) => commitOne(t, d, o))
       }
-      next += 1
-      return event
+      return commitOne(type, data, options)
     }
   }
+  return session
 }
 
 /** Emit one assistant turn's worth of stream chunks from `block-end` blocks, as adapters do. */
@@ -444,4 +466,32 @@ test('commitPlan emits an adjacent compaction/prune shadow price before every re
   assert.equal(replacement.seq, prune.seq + 1)
   assert.deepEqual(prune.data.shadowedRange, { start: 3, end: 3 })
   assert.deepEqual(prune.data.shadowedSeqs, [3])
+})
+
+test('a refused replacement never leaves an orphan compaction/prune in the log', async () => {
+  const tokenMeter = { estimateMessage: () => 1234 }
+  const session = mutableSession(items)
+  session.failNextReplace = true
+  assert.throws(() =>
+    commitPlan(
+      session,
+      { edits: [], ranges: [{ pos: 1, startSeq: 2, endSeq: 3, seqs: [2, 3], text: 'folded' }], adds: [] },
+      tokenMeter
+    )
+  )
+  assert.equal(session.seq, 100)
+  assert.deepEqual(session.surface.nodes, ['1', '2', '3', '4'])
+
+  // A range not on the current surface has no exact span, so no prune is emitted.
+  session.failNextReplace = false
+  assert.throws(() =>
+    commitPlan(
+      session,
+      { edits: [], ranges: [{ pos: 1, startSeq: 98, endSeq: 99, seqs: [98, 99], text: 'stale' }], adds: [] },
+      tokenMeter
+    )
+  )
+  assert.equal(session.seq, 100)
+  const log = await session.readEvents(0, session.seq)
+  assert.ok(!log.some(event => event.type === 'compaction/prune'))
 })
