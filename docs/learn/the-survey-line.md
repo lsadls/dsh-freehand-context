@@ -7,6 +7,12 @@ appends nothing, because the line exists to prompt a decision, not to price ever
 It is written as an instruction, because it arrives as a user turn: a tool name is obeyed, while a
 status line or a bare "survey" is read as housekeeping and ignored.
 
+Typing `/fhcxt` triggers the same apply flow on demand without waiting for a threshold: the command
+handler delivers the survey table itself (`deliverSurvey`), then enqueues an ordinary `source.kind:
+"user"` follow-up containing that table so the main model's next step is one `fhcxt apply` call. The
+follow-up deliberately does not start with `Call fhcxt apply at next step` and is not stamped
+`fhcxt-survey`, so pre-step neither retires it as an old survey line nor treats it as foldable history.
+
 ```text
 Call fhcxt apply at next step | over budget
 request=… aim=…

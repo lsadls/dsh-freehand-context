@@ -37,6 +37,7 @@
 
 import { createCuration } from './lib/curation.js'
 import { createCurateCommand } from './lib/command.js'
+import { createSurveyCommand } from './lib/surveyCommand.js'
 import { estimate } from './lib/sizing.js'
 import { createDelegate } from './lib/delegate.js'
 import { createMirror } from './lib/mirror.js'
@@ -202,6 +203,23 @@ export function apply(ctx, config = {}) {
   }
   registerCommand()
   ctx.on('agent/created', registerCommand)
+
+  // `/fhcxt` (main-model apply) is registered independently of `/fhcxt-aux` and `curateCommand`:
+  // the handler surveys immediately and queues a main-model turn whose job is one `fhcxt apply`.
+  let surveyCommandRegistered = false
+  const registerSurveyCommand = () => {
+    if (surveyCommandRegistered) return
+    const commands = serviceOf('commands')
+    if (commands === null || typeof commands.register !== 'function') return
+    try {
+      commands.register(createSurveyCommand({ options, stateFor }))
+      surveyCommandRegistered = true
+    } catch (error) {
+      warn(`fhcxt survey command not registered: ${error.message}`)
+    }
+  }
+  registerSurveyCommand()
+  ctx.on('agent/created', registerSurveyCommand)
 
   // The rule that tells the model what the plugin's notes and `apply` mean is a prompt section, not
   // a tool definition: the tool schema describes the call, while this states the model's standing
