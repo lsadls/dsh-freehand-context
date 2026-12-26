@@ -2218,6 +2218,80 @@ test('the pre-step retires superseded instructions when a fresh baseline arrives
   )
 })
 
+test('instruction retirement never swallows a hidden system node between stale items', async () => {
+  const items = [
+    { seq: 1, role: 'user', text: 'BASELINE V1', sourceKind: 'agent-instructions', baseline: true },
+    { seq: 2, role: 'system', text: 'LIVE SYSTEM UPDATE' },
+    { seq: 3, role: 'user', text: 'Updated instructions from: AGENTS.local.md', sourceKind: 'agent-instructions' },
+    { seq: 4, role: 'user', text: 'keep me', sourceKind: 'user' }
+  ]
+  const session = mutableSession(items)
+  const state = freshState()
+  state.surface.view = buildItems(session, 0)
+  const hook = createStepHook({
+    options: { ...DEFAULTS, survey: false },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: (s, nextItems) => {
+      s.surface.view = nextItems
+    },
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({
+    kind: 'enter',
+    messages: [
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'BASELINE V2' }],
+        source: { kind: 'agent-instructions', baseline: true }
+      }
+    ]
+  }))
+  assert.ok(session.surface.nodes.map(Number).includes(2))
+  assert.equal(session.deriveEventMessage(session.eventAt(2)).content[0].text, 'LIVE SYSTEM UPDATE')
+  assert.equal(session.surface.nodes.map(Number).includes(1), false)
+  assert.equal(session.surface.nodes.map(Number).includes(3), false)
+})
+
+test('a refused instruction retirement does not throw out of pre-step', async () => {
+  const items = [
+    { seq: 1, role: 'user', text: 'Updated instructions from: AGENTS.local.md', sourceKind: 'agent-instructions' },
+    { seq: 2, role: 'user', text: 'keep me', sourceKind: 'user' }
+  ]
+  const session = mutableSession(items)
+  session.append = () => {
+    throw new Error('surface replacement refused')
+  }
+  const state = freshState()
+  state.surface.view = buildItems(session, 0)
+  const hook = createStepHook({
+    options: { ...DEFAULTS, survey: false },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: (s, nextItems) => {
+      s.surface.view = nextItems
+    },
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  const decision = await hook({ agent: { session }, turn: 1, step: 2 }, async () => ({
+    kind: 'enter',
+    messages: [
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'BASELINE V2' }],
+        source: { kind: 'agent-instructions', baseline: true }
+      }
+    ]
+  }))
+  assert.equal(decision.kind, 'enter')
+})
+
 test('the old reminder config key still selects the survey line and never stays on the options', () => {
   const old = resolveOptions({ reminder: false }, () => {})
   assert.equal(old.survey, false)
