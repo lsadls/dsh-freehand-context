@@ -42,6 +42,11 @@ runtime-context block stay whole. A span or an in-place rewrite covering the ins
 refused; an in-place rewrite of a snapshot being retired is skipped, because its range replaces the
 whole block and the same seq would be written twice.
 
+For `agent-instructions`, "newest copy" means the newest full baseline: earlier per-file `Updated
+instructions from:` / `Additional instructions from:` / `Instructions removed:` notices retire
+alongside earlier baselines once that baseline is in `knownSeqs`, and a notice after the baseline never
+displaces or retires the baseline.
+
 A `{seq}` entry that merely keeps an item outside `knownSeqs` is a no-op and is accepted — the id
 cannot be dropped anyway, so refusing it would cost the whole edit for nothing. Rewriting such an
 item's text, or naming it as a `replaces` endpoint, is still refused: the model never read it, and the

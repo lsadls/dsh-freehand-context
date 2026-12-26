@@ -20,6 +20,12 @@ name and the first sentence of its description, because a consumed skill's text 
 which skill was loaded and what it was for is worth a line. Nothing is retired before the newest copy of that kind has
 been read, because until then the old copy is what the model is working under.
 
+For `agent-instructions`, only a full baseline is the copy in force: per-file reconciliation notices
+(`Updated instructions from:`, `Additional instructions from:`, `Instructions removed:`) amend one
+file rather than replacing the baseline, so they never displace or retire the baseline. Once a newer
+full baseline has been read, every earlier baseline and earlier per-file notice retires together; a
+notice after the newest baseline stays ordinary foldable context.
+
 A summary is already the compressed form of what it replaced, so nothing folds one on its own: the
 hint and the delegated listing trim a folded block from every range endpoint, and a summary of a
 summary carries less while costing another answer. A note is a user-role item whose `sourceKind` is not

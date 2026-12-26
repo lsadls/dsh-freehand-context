@@ -29,6 +29,7 @@ import {
   parseCurationPlan,
   curationPrompt,
   contextBreakdown,
+  instructionAuthority,
   withPrices
 } from '../index.js'
 import { blocks, foldRangeProblem } from '../lib/blocks.js'
@@ -1624,6 +1625,61 @@ test('a superseded instruction snapshot is retired without being asked', () => {
   })
   assert.equal(unread.reject, undefined)
   assert.deepEqual(unread.ranges, [])
+})
+
+test('a per-file instruction update never displaces or retires the full baseline', () => {
+  const updateText =
+    '<system-reminder>\nUpdated instructions from: AGENTS.local.md\n\nThis file changed after it was loaded.\n</system-reminder>'
+  const baselineText = intro =>
+    `<system-reminder>\n${intro} The following workspace instructions may be relevant to your work.\n</system-reminder>`
+  const view = [
+    { seq: 1, role: 'user', text: baselineText(''), sourceKind: 'agent-instructions' },
+    { seq: 2, role: 'user', text: updateText, sourceKind: 'agent-instructions' },
+    { seq: 3, role: 'assistant', text: 'work' },
+    {
+      seq: 4,
+      role: 'user',
+      text: baselineText(
+        'This complete workspace instruction baseline replaces all earlier workspace instruction baselines.'
+      ),
+      sourceKind: 'agent-instructions'
+    },
+    { seq: 5, role: 'assistant', text: 'tail' }
+  ]
+  assert.equal(instructionAuthority(view), 4)
+  // Without seq 4 on the surface, the update still does not displace baseline 1.
+  const beforeBaseline = view.slice(0, 3)
+  assert.equal(instructionAuthority(beforeBaseline), 1)
+  // An unread newest baseline leaves the old baseline and the per-file update untouched.
+  const unread = planEdits({
+    view,
+    document: { items: view.map(item => ({ seq: item.seq })) },
+    knownSeqs: new Set([1, 2, 3, 5])
+  })
+  assert.equal(unread.reject, undefined)
+  assert.deepEqual(unread.ranges, [])
+  // Once read, the newer baseline retires both the old baseline and the per-file update before it.
+  const known = planEdits({
+    view,
+    document: { items: view.map(item => ({ seq: item.seq })) },
+    knownSeqs: new Set(view.map(item => item.seq))
+  })
+  assert.equal(known.reject, undefined)
+  assert.deepEqual(
+    known.ranges.map(range => [range.seqs, range.auto]),
+    [[[1, 2], true]]
+  )
+  // With only a baseline and a later per-file update, the update can be folded around the baseline.
+  const foldUpdate = planEdits({
+    view: beforeBaseline,
+    document: { items: [{ seq: 1 }, { replaces: [2, 3], text: '<summary>AGENTS.local updated</summary>' }] },
+    knownSeqs: new Set([1, 2, 3])
+  })
+  assert.equal(foldUpdate.reject, undefined)
+  assert.deepEqual(
+    foldUpdate.ranges.map(range => range.seqs),
+    [[2, 3]]
+  )
 })
 
 test('the instruction snapshot in force is neither folded nor rewritten', () => {
