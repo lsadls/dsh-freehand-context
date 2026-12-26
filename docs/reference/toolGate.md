@@ -7,7 +7,9 @@ handed to the model (clears the guard, arms the gate when the table names a fold
 clears the guard for a committed file edit or delegated fold; `turnStarted()` releases the gate;
 `owed()` says whether the model owes an `apply`; `staleRefusal()` returns `run fhcxt survey before
 retrying` while a committed fold's numbers are stale; `toolRefusal(name)` returns the reason to refuse
-one call, or `null` when the call may run.
+one call, or `null` when the call may run; `skipNextStep()` / `consumeStepSkip()` arm and consume a
+one-shot skip of the pre-step survey line (`/fhcxt` carries the table in its follow-up message instead,
+and `turnStarted()` has already released the gate by the time `step.js` consumes the skip).
 
 While it is armed, every tool but `fhcxt` is refused; all three `fhcxt` actions pass. The table is
 the one input a fold needs, so a step spent on another tool pays another cache break for a table

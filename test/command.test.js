@@ -95,7 +95,7 @@ const applyCall = (id, folds) => ({
   arguments: JSON.stringify({ action: 'apply', folds })
 })
 
-const harness = ({ script, config = {}, auxiliaryModel, usePrepareCall = false }) => {
+const harness = ({ script, config = {}, auxiliaryModel, usePrepareCall = false, onStream }) => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-cmd-'))
   const options = resolveOptions(
     {
@@ -127,6 +127,7 @@ const harness = ({ script, config = {}, auxiliaryModel, usePrepareCall = false }
   let step = 0
   const stream = request => {
     requests.push(request)
+    onStream?.(request, step)
     const blocks = script[Math.min(step++, script.length - 1)]
     return streamOfBlocks(blocks)(request)
   }
@@ -330,4 +331,59 @@ test('a loop that never commits releases the survey gate and fresh status before
   assert.equal(h.state.status.fresh, false)
   assert.equal(h.state.table.toolRefusal('bash'), null)
   assert.equal(surveyText({ state: h.state, options: h.options }), null)
+})
+
+test('curateFull never arms the shared survey gate and uses its own purpose so magpie headers stay off', async () => {
+  const seen = { purposes: [], owed: [] }
+  let stateRef
+  const h = harness({
+    script: [[applyCall('c1', [[2, 2, 'purpose ok']])]],
+    onStream: request => {
+      seen.purposes.push(request.purpose)
+      seen.owed.push(stateRef.table.owed())
+    }
+  })
+  stateRef = h.state
+  const result = await h.curateFull(h.session, h.state)
+  assert.equal(result.rejected, undefined)
+  assert.deepEqual(seen.purposes, ['freehand-fhcxt-aux'])
+  assert.ok(
+    seen.owed.every(v => v === false),
+    'auxiliary table never arms the main session gate'
+  )
+})
+
+test('a partial apply reports skipped folds in the result text shown to the user', async () => {
+  const h = harness({
+    script: [
+      [
+        applyCall('c-partial', [
+          [1, 2, 'crosses user'],
+          [2, 2, 'fold legal block']
+        ])
+      ]
+    ]
+  })
+  const result = await h.curateFull(h.session, h.state)
+  assert.equal(result.rejected, undefined)
+  assert.match(result.text, /skipped:/)
+  assert.match(result.text, /fold legal block|1 change/)
+})
+
+test('if the main agent wakes mid-loop, apply is aborted before touching the surface and prior status restored', async () => {
+  const agent = { status: 'idle' }
+  const h = harness({
+    script: [[applyCall('c-wake', [[2, 2, 'should not run']])]],
+    onStream: () => {
+      agent.status = 'running'
+    }
+  })
+  h.state.status.set('keep my status', true)
+  const beforeNodes = [...h.session.surface.nodes]
+  const result = await h.curateFull(h.session, h.state, undefined, '', agent)
+  assert.ok(typeof result.rejected === 'string')
+  assert.match(result.rejected, /agent started a turn/)
+  assert.deepEqual(h.session.surface.nodes, beforeNodes, 'surface unchanged after waking agent')
+  assert.equal(h.state.status.text, 'keep my status')
+  assert.equal(h.state.status.fresh, true)
 })

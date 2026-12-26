@@ -8,10 +8,15 @@ It is written as an instruction, because it arrives as a user turn: a tool name 
 status line or a bare "survey" is read as housekeeping and ignored.
 
 Typing `/fhcxt` triggers the same apply flow on demand without waiting for a threshold: the command
-handler delivers the survey table itself (`deliverSurvey`), then enqueues an ordinary `source.kind:
-"user"` follow-up containing that table so the main model's next step is one `fhcxt apply` call. The
-follow-up deliberately does not start with `Call fhcxt apply at next step` and is not stamped
-`fhcxt-survey`, so pre-step neither retires it as an old survey line nor treats it as foldable history.
+handler delivers the survey table itself (`deliverSurvey`), then enqueues a `source.kind:
+"fhcxt-command"` follow-up containing that table so the main model's next step is one `fhcxt apply`
+call. The follow-up deliberately does not start with `Call fhcxt apply at next step`, so `isSurveyItem`
+(a text-prefix regex) never retires it; its non-`user` `source.kind` also keeps `isUserUtterance` false,
+so the message itself stays foldable and never hijacks `apply`'s `Continue user's last request:` anchor
+(which still names the person's last real utterance). On its first step the follow-up turn releases the
+gate via `turnStarted()` and consumes a one-shot `skipNextStep()` flag, so pre-step runs adopt and
+measurement as usual but does not inject a second survey table whose block numbers would also count the
+follow-up message itself.
 
 ```text
 Call fhcxt apply at next step | over budget

@@ -11,6 +11,7 @@ import { createState } from '../lib/state.js'
 import { resolveOptions } from '../lib/options.js'
 import { buildItems } from '../lib/surface.js'
 import { isUserUtterance } from '../lib/surface.js'
+import { createStepHook } from '../lib/step.js'
 
 const setup = ({ foldable = true } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'fhcxt-scmd-'))
@@ -90,19 +91,58 @@ test('/fhcxt surveys in the handler and queues a main-model apply prompt that st
   assert.equal(state.table.owed(), true, 'deliverSurvey armed the table gate in the handler')
   assert.equal(queued.length, 1)
   assert.equal(queued[0].role, 'user')
-  assert.equal(queued[0].source.kind, 'user')
+  assert.equal(queued[0].source.kind, 'fhcxt-command')
   const promptText = queued[0].content[0].text
   assert.match(promptText, /hint:folds=/)
 
   const items = buildItems(session, 0)
-  assert.ok(isUserUtterance(items.at(-1)), 'queued prompt is protected user input, not a retired survey line')
+  assert.ok(
+    !isUserUtterance(items.at(-1)),
+    'queued prompt is not a real user utterance so it can fold and never hijacks lastUtterance'
+  )
 
   const hintLine = promptText.split('\n').find(line => line.startsWith('hint:folds='))
   const folds = JSON.parse(hintLine.slice('hint:folds='.length)).map(([from, to]) => [from, to, 'folded result'])
   const applied = await tool.execute({ action: 'apply', folds }, { agent })
   assert.equal(applied.ok, true, applied.rendered)
   assert.ok(buildItems(session, 0).some(item => item.text.includes('folded result')))
+  assert.match(applied.rendered, /Continue user's last request: keep request/)
+  assert.ok(!applied.rendered.includes("Continue user's last request: The plugin already ran"))
 })
+
+test('the step right after /fhcxt suppresses a duplicate pre-step survey table even when over budget', async () => {
+  const { definition, session, state } = setup()
+  const agent = {
+    session,
+    status: 'idle',
+    followup(message) {
+      session.append('user/message', message, { surfaceOp: 'append' })
+    }
+  }
+  const result = definition.handler({ rawInput: '', agent })
+  assert.equal(result.kind, 'success')
+
+  state.survey.tokens = 999999
+  const hook = createStepHook({
+    options: { ...stateOptions(), curateAtContext: 100, curateSinceEdit: 0 },
+    debugOn: false,
+    debug: () => {},
+    stateFor: () => state,
+    write: () => {},
+    adopt: async () => ({ ok: true }),
+    curate: async () => ({}),
+    registerFhcxt: () => {}
+  })
+  const decision = { kind: 'ok', messages: [] }
+  await hook({ agent, turn: 1, step: 1 }, async () => decision)
+  const injected = buildItems(session, 0).filter(item => item.text.startsWith('Call fhcxt apply'))
+  assert.equal(injected.length, 0, 'no second survey table injected on the follow-up turn step 1')
+  assert.equal(state.table.owed(), false, 'turnStarted released the gate and no table re-armed it')
+})
+
+function stateOptions() {
+  return resolveOptions({}, () => {})
+}
 
 test('/fhcxt refuses busy/invalid invocations and skips waking the model when nothing folds', () => {
   const { definition, session, state } = setup()
