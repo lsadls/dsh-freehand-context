@@ -15,6 +15,7 @@ import { createState } from '../lib/state.js'
 import { createMirror } from '../lib/mirror.js'
 import { resolveOptions } from '../lib/options.js'
 import { buildItems } from '../lib/surface.js'
+import { commitPlan } from '../lib/plan.js'
 import { surveyText } from '../lib/surveyText.js'
 
 const bigToolOutput = `FULL_BODY_START_${'x'.repeat(20000)}_FULL_BODY_END`
@@ -386,4 +387,61 @@ test('if the main agent wakes mid-loop, apply is aborted before touching the sur
   assert.deepEqual(h.session.surface.nodes, beforeNodes, 'surface unchanged after waking agent')
   assert.equal(h.state.status.text, 'keep my status')
   assert.equal(h.state.status.fresh, true)
+})
+
+test('result text has a short first line plus newline-separated details so the command card expands', async () => {
+  const h = harness({
+    script: [[applyCall('c-ml', [[2, 2, 'expandable fold']])]]
+  })
+  const definition = createCurateCommand({
+    options: h.options,
+    stateFor: () => h.state,
+    curateFull: h.curateFull
+  })
+  const ok = await definition.handler({ rawInput: '', agent: { session: h.session, status: 'idle' } })
+  assert.equal(ok.kind, 'success')
+  assert.ok(ok.text.includes('\n'), 'newline enables GenericCommandCard body')
+  assert.ok(ok.text.split('\n')[0].length < 80)
+  assert.match(ok.text.split('\n').slice(1).join('\n'), /context edit applied: 1 change/)
+
+  const failing = createCurateCommand({
+    options: h.options,
+    stateFor: () => h.state,
+    curateFull: async () => ({ rejected: 'first reason\nsecond detail' })
+  })
+  const err = await failing.handler({ rawInput: '', agent: { session: h.session, status: 'idle' } })
+  assert.equal(err.kind, 'error')
+  assert.equal(err.text.split('\n')[0], 'fhcxt compression not applied')
+  assert.match(err.text, /second detail/)
+})
+
+test('commitPlan emits an adjacent compaction/prune shadow price before every replacement', async () => {
+  const tokenMeter = { estimateMessage: () => 1234 }
+  // Range replacement from a real fold.
+  const folded = harness({ script: [[applyCall('c-sp', [[2, 2, 'shadow priced']])]] })
+  folded.state.tokenMeter = tokenMeter
+  const r = await folded.curateFull(folded.session, folded.state)
+  assert.equal(r.rejected, undefined)
+  const log = await folded.session.readEvents(0, folded.session.seq)
+  const replaces = log.filter(e => e.surfaceOp?.op === 'replace')
+  assert.ok(replaces.length >= 1)
+  for (const replace of replaces) {
+    const prev = log.find(e => e.seq === replace.seq - 1)
+    assert.equal(prev?.type, 'compaction/prune')
+    assert.equal(prev.data.shadowedRange.start, replace.surfaceOp.startSeq)
+    assert.equal(prev.data.shadowedRange.end, replace.surfaceOp.endSeq)
+    assert.equal(prev.data.shadowedTokenCount, prev.data.shadowedSeqs.length * 1234)
+  }
+
+  // Single-node tool-result edit is also metered (unclaimed single non-system replace folds at 0).
+  const session = mutableSession(items)
+  const beforeSeq = session.seq
+  commitPlan(session, { edits: [{ pos: 0, seq: 3, text: 'trimmed' }], ranges: [], adds: [] }, tokenMeter)
+  const log2 = await session.readEvents(0, session.seq)
+  assert.equal(session.seq, beforeSeq + 2)
+  const prune = log2.find(e => e.type === 'compaction/prune')
+  const replacement = log2.find(e => e.surfaceOp?.op === 'replace')
+  assert.equal(replacement.seq, prune.seq + 1)
+  assert.deepEqual(prune.data.shadowedRange, { start: 3, end: 3 })
+  assert.deepEqual(prune.data.shadowedSeqs, [3])
 })

@@ -25,7 +25,12 @@ hint and the delegated listing trim a folded block from every range endpoint, an
 summary carries less while costing another answer. A note is a user-role item whose `sourceKind` is not
 `user` — the stamp is the signal, since a surface item never carries the mirror's `replaces` field — and
 `commitPlan` wraps a fold's summary text in `<summary>…</summary>` so the transcript still shows which user-role lines
-are the plugin's own. A note leaves the request only when a later fold's
+are the plugin's own. When a `tokenMeter` with `estimateMessage` is supplied, `commitPlan` also appends a
+log-only `compaction/prune` shadow-price event synchronously before each surface `replace` (both ranges
+and in-place edits). Token-meter's `contextPressure` and `contextBreakdown` projections fold an
+unclaimed replacement at zero delta; the adjacent claim makes the UI's context meter and system/tools/
+message breakdown shrink immediately, without waiting for another model request's `usage` report.
+A note leaves the request only when a later fold's
 span covers it — one that sits between blocks being folded is subsumed by the range. A note no range
 ever covers therefore stays; it is small by construction, which is the cheaper side of the trade.
 Prompt cache is matched by prefix, so a fold's cost is everything below its first folded block — a

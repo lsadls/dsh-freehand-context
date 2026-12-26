@@ -41,7 +41,9 @@ It runs the ordinary fhcxt loop on an auxiliary model instead of a bespoke JSON-
    refused `apply` results go back as `role: 'tool'` messages (`toolCallId` preserved); the loop stops
    on the first `apply` with `ok: true`. Because `apply` commits with `origin: 'tool'`, `APPLY_VOICE`
    skips and names bad entries while committing legal ones (skipped lines are included in the result
-   text shown to the user), and the next pre-step emits no fresh status or survey table for it. Before
+   text shown to the user, laid out as a short first line plus newline-separated `apply` output so the
+   host's command card makes the details expandable instead of truncating a single line), and the next
+   pre-step emits no fresh status or survey table for it. Before
    every `apply` and every new LLM round the loop checks that `agent.status` is still `'idle'` and stops
    without touching the surface if the main agent has woken up.
 
