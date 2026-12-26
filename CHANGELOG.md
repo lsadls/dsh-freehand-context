@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-26
+
 ### Fixed
 
 - Hardened pre-step superseded-instruction retirement: adjacent notices now merge into one range only when they are also adjacent on `session.surface.nodes` (never spanning and replacing a hidden live `system/message` update between them), ranges carry `pos` for `commitPlan`'s ordering, and a refused `commitPlan` is caught and re-mirrored instead of throwing out of `agent/pre-step` and aborting the turn. `lib/step.js`, `test/fhcxt.test.js` updated.
